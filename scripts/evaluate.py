@@ -21,10 +21,15 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict
 import json
+import os
 from pathlib import Path
 import sys
 import time
 from typing import Any, Callable, Mapping, Sequence
+
+if sys.platform == "win32":
+    # Prevent Anaconda MKL + PyTorch duplicate OpenMP runtime aborts on Windows.
+    os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 # Configure headless Matplotlib backend before importing pyplot
 import matplotlib
@@ -2168,12 +2173,653 @@ def run_contrast_gmm_pipeline(
     print(f"[Done] Pipeline stage sum: {total_s:.1f}s (current invocation wall time: {eval_run_wall_s:.1f}s)")
 
 
-# Clean dispatch registry so Step 3's PyTorch U-Net plugs in directly
+# ---------------------------------------------------------------------------
+# Model Runner: PyTorch GrapheneUNet (Step 3)
+# ---------------------------------------------------------------------------
+
+
+def _resolve_torch_device(device_arg: str) -> Any:
+    """Resolve CLI ``--device`` string into a validated ``torch.device``."""
+    import torch
+
+    requested = str(device_arg).strip().lower()
+    if requested == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device(requested)
+    if device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError(
+            f"Requested --device {device_arg!r}, but CUDA is not available in this environment."
+        )
+    return device
+
+
+def evaluate_unet_split(
+    model: Any,
+    records: Sequence[Mapping[str, Any]],
+    project_root: Path,
+    *,
+    split_label: str,
+    num_classes: int,
+    class_names: dict[int, str],
+    patch_size: int,
+    eval_stride: int,
+    eval_batch_size: int,
+    min_area_px: int,
+    contrast_clip: tuple[float, float],
+    apply_flat_field: bool,
+    flat_field_sigma: float,
+    device: Any,
+    use_amp: bool,
+    iou_threshold: float = 0.50,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, float], dict[str, Any]]:
+    """Evaluate a PyTorch GrapheneUNet on a full split using streaming accumulators."""
+    from graphene_pipeline.dataset import GrapheneFullImageDataset
+    from graphene_pipeline.models.unet import predict_full_image
+
+    img_paths = [_resolve_repo_path(r["image"], project_root) for r in records]
+    msk_paths = [_resolve_repo_path(r["mask"], project_root) for r in records]
+    img_ids = [str(r["id"]) for r in records]
+
+    dataset = GrapheneFullImageDataset(
+        img_paths,
+        msk_paths,
+        image_ids=img_ids,
+        apply_flat_field=apply_flat_field,
+        flat_field_sigma=flat_field_sigma,
+        contrast_clip=contrast_clip,
+    )
+
+    px_eval = SegmentationConfusionMatrix(num_classes=num_classes, class_names=class_names)
+    fl_eval = FlakeDetectionEvaluator(
+        num_classes=num_classes,
+        iou_threshold=iou_threshold,
+        min_area_px=min_area_px,
+        class_names=class_names,
+    )
+
+    latencies_ms: list[float] = []
+    total_tiles = 0
+
+    t_wall0 = time.perf_counter()
+    for idx in tqdm(
+        range(len(dataset)),
+        desc=f"Eval {split_label:<10s}",
+        unit="img",
+        ascii=True,
+        ncols=100,
+    ):
+        contrast_hwc, gt_mask, _ = dataset.get_raw_pair(idx)
+        res = predict_full_image(
+            model,
+            contrast_hwc,
+            patch_size=patch_size,
+            stride=eval_stride,
+            batch_size=eval_batch_size,
+            device=device,
+            use_amp=use_amp,
+            min_area_px=min_area_px,
+        )
+        px_eval.update(res["pred_mask"], gt_mask)
+        fl_eval.update(res["pred_mask"], gt_mask, prob_map=res["prob_map"])
+        latencies_ms.append(float(res["latency_ms"]))
+        total_tiles += int(res["num_tiles"])
+
+    wall_s = time.perf_counter() - t_wall0
+    pixel_metrics = px_eval.compute()
+    flake_metrics = fl_eval.compute()
+    latency_stats = _summarize_latency(latencies_ms, wall_s)
+    n_imgs = max(len(records), 1)
+    diagnostics = {
+        "total_tiles": int(total_tiles),
+        "mean_tiles_per_image": float(total_tiles / n_imgs),
+        "amp_enabled": bool(use_amp),
+        "patch_size": int(patch_size),
+        "eval_stride": int(eval_stride),
+        "eval_batch_size": int(eval_batch_size),
+        "min_area_px": int(min_area_px),
+    }
+    return pixel_metrics, flake_metrics, latency_stats, diagnostics
+
+
+def plot_baseline_vs_unet_comparison(
+    gmm_metrics: Mapping[str, Any],
+    unet_metrics: Mapping[str, Any],
+    *,
+    output_path: Path,
+    project_root: Path,
+) -> None:
+    """Export publication-grade Contrast-GMM vs. PyTorch U-Net test benchmark comparison."""
+    plt.rcParams.update(
+        {
+            "figure.facecolor": "white",
+            "axes.facecolor": "white",
+            "axes.edgecolor": "#334155",
+            "axes.linewidth": 0.9,
+            "grid.color": "#E2E8F0",
+            "grid.linewidth": 0.75,
+            "grid.alpha": 0.9,
+            "font.family": "DejaVu Sans",
+            "font.size": 10.0,
+            "axes.titlesize": 11.4,
+            "axes.titleweight": "bold",
+            "axes.labelsize": 10.4,
+            "legend.frameon": True,
+            "legend.facecolor": "white",
+            "legend.edgecolor": "#CBD5E1",
+            "legend.framealpha": 0.95,
+            "savefig.facecolor": "white",
+        }
+    )
+
+    gmm_test = gmm_metrics["test_metrics"]
+    unet_test = unet_metrics["test_metrics"]
+
+    gmm_px_per = gmm_test["pixel"]["per_class"]
+    gmm_px_fg = gmm_test["pixel"]["foreground_macro"]
+    gmm_fl_per = gmm_test["flake"]["per_class"]
+    gmm_fl_fg = gmm_test["flake"]["foreground_macro"]
+    gmm_lat = float(gmm_test["latency_ms"]["mean"])
+
+    unet_px_per = unet_test["pixel"]["per_class"]
+    unet_px_fg = unet_test["pixel"]["foreground_macro"]
+    unet_fl_per = unet_test["flake"]["per_class"]
+    unet_fl_fg = unet_test["flake"]["foreground_macro"]
+    unet_lat = float(unet_test["latency_ms"]["mean"])
+
+    n_imgs = int(unet_test["pixel"]["num_images"])
+    param_m = float(unet_metrics.get("parameter_count", 0)) / 1e6
+    unet_dev = str(unet_metrics.get("device_name", unet_metrics.get("device", "CPU")))
+
+    fig = plt.figure(figsize=(17.6, 7.0), dpi=200)
+    gs = gridspec.GridSpec(
+        1,
+        2,
+        figure=fig,
+        width_ratios=[1.05, 1.35],
+        wspace=0.22,
+        left=0.055,
+        right=0.975,
+        top=0.76,
+        bottom=0.13,
+    )
+
+    # ------------------------------------------------------------------
+    # Panel A: Headline FG Macro (1L-4L) Grouped Comparison + Delta Badges
+    # ------------------------------------------------------------------
+    ax_a = fig.add_subplot(gs[0, 0])
+    headline_labels = [
+        "Pixel\nIoU",
+        "Pixel\nDice",
+        "Flake F1\n(IoU\u22650.5)",
+        "Flake\nPR-AUC",
+    ]
+    gmm_vals = [
+        float(gmm_px_fg["iou"]),
+        float(gmm_px_fg["dice"]),
+        float(gmm_fl_fg["f1"]),
+        float(gmm_fl_fg["pr_auc"]),
+    ]
+    unet_vals = [
+        float(unet_px_fg["iou"]),
+        float(unet_px_fg["dice"]),
+        float(unet_fl_fg["f1"]),
+        float(unet_fl_fg["pr_auc"]),
+    ]
+
+    x_a = np.arange(len(headline_labels), dtype=np.float64)
+    w_a = 0.34
+
+    ax_a.yaxis.grid(True, linestyle="-", alpha=0.85, zorder=0)
+    ax_a.xaxis.grid(False)
+
+    bars_gmm = ax_a.bar(
+        x_a - w_a / 2.0,
+        gmm_vals,
+        width=w_a,
+        label=f"Contrast-GMM ({gmm_lat:.1f} ms/img CPU)",
+        color="#64748B",
+        edgecolor="#1E293B",
+        linewidth=0.7,
+        zorder=3,
+    )
+    bars_unet = ax_a.bar(
+        x_a + w_a / 2.0,
+        unet_vals,
+        width=w_a,
+        label=f"PyTorch U-Net ({unet_lat:.1f} ms/img, {unet_dev})",
+        color="#2563EB",
+        edgecolor="#1E293B",
+        linewidth=0.7,
+        zorder=3,
+    )
+
+    for idx_m, (r_g, r_u, vg, vu) in enumerate(zip(bars_gmm, bars_unet, gmm_vals, unet_vals)):
+        ax_a.text(
+            r_g.get_x() + r_g.get_width() / 2.0,
+            vg + 0.015,
+            f"{vg:.3f}",
+            ha="center",
+            va="bottom",
+            fontsize=8.4,
+            fontweight="bold",
+            color="#334155",
+            zorder=5,
+        )
+        ax_a.text(
+            r_u.get_x() + r_u.get_width() / 2.0,
+            vu + 0.015,
+            f"{vu:.3f}",
+            ha="center",
+            va="bottom",
+            fontsize=8.4,
+            fontweight="bold",
+            color="#1D4ED8",
+            zorder=5,
+        )
+        delta = vu - vg
+        badge_bg = "#DCFCE7" if delta >= 0.0 else "#FEE2E2"
+        badge_fg = "#166534" if delta >= 0.0 else "#991B1B"
+        badge_edge = "#16A34A" if delta >= 0.0 else "#DC2626"
+        ax_a.text(
+            x_a[idx_m],
+            max(vg, vu) + 0.075,
+            f"\u0394 {delta:+.3f}",
+            ha="center",
+            va="bottom",
+            fontsize=8.3,
+            fontweight="bold",
+            color=badge_fg,
+            zorder=6,
+            bbox=dict(
+                boxstyle="round,pad=0.22",
+                facecolor=badge_bg,
+                edgecolor=badge_edge,
+                linewidth=0.85,
+            ),
+        )
+
+    ax_a.set_xticks(x_a)
+    ax_a.set_xticklabels(headline_labels, fontsize=9.8, fontweight="bold")
+    ax_a.set_ylim(0.0, 1.18)
+    ax_a.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+    ax_a.set_ylabel("Foreground Macro Score (0.0 \u2013 1.0)", fontsize=10.4, fontweight="bold")
+    ax_a.set_title(
+        "A. Headline Foreground Macro (1L\u20134L) Comparison",
+        fontsize=11.4,
+        fontweight="bold",
+        pad=46,
+    )
+    ax_a.spines["top"].set_visible(False)
+    ax_a.spines["right"].set_visible(False)
+    ax_a.legend(loc="lower center", ncol=1, fontsize=8.8, bbox_to_anchor=(0.5, 1.02))
+
+    # ------------------------------------------------------------------
+    # Panel B: Per-Layer Delta (U-Net minus Contrast-GMM)
+    # ------------------------------------------------------------------
+    ax_b = fig.add_subplot(gs[0, 1])
+    layer_labels = [
+        "1L\nMonolayer",
+        "2L\nBilayer",
+        "3L\nTrilayer",
+        "4L\nQuadlayer",
+        "FG Macro\n(1L\u20134L)",
+    ]
+    delta_series = [
+        (
+            "Pixel IoU",
+            "#1D4ED8",
+            [float(unet_px_per[str(c)]["iou"]) - float(gmm_px_per[str(c)]["iou"]) for c in (1, 2, 3, 4)]
+            + [float(unet_px_fg["iou"]) - float(gmm_px_fg["iou"])],
+        ),
+        (
+            "Pixel Dice",
+            "#38BDF8",
+            [float(unet_px_per[str(c)]["dice"]) - float(gmm_px_per[str(c)]["dice"]) for c in (1, 2, 3, 4)]
+            + [float(unet_px_fg["dice"]) - float(gmm_px_fg["dice"])],
+        ),
+        (
+            "Flake F1",
+            "#059669",
+            [float(unet_fl_per[str(c)]["f1"]) - float(gmm_fl_per[str(c)]["f1"]) for c in (1, 2, 3, 4)]
+            + [float(unet_fl_fg["f1"]) - float(gmm_fl_fg["f1"])],
+        ),
+        (
+            "Flake PR-AUC",
+            "#D97706",
+            [float(unet_fl_per[str(c)]["pr_auc"]) - float(gmm_fl_per[str(c)]["pr_auc"]) for c in (1, 2, 3, 4)]
+            + [float(unet_fl_fg["pr_auc"]) - float(gmm_fl_fg["pr_auc"])],
+        ),
+    ]
+
+    x_b = np.arange(len(layer_labels), dtype=np.float64)
+    bar_w = 0.19
+    offsets = [-1.5 * bar_w, -0.5 * bar_w, 0.5 * bar_w, 1.5 * bar_w]
+
+    all_deltas = [v for _, _, vals in delta_series for v in vals]
+    y_min = min(-0.08, min(all_deltas) - 0.07)
+    y_max = max(0.14, max(all_deltas) + 0.09)
+    y_span = max(y_max - y_min, 0.2)
+
+    ax_b.axvspan(3.5, 4.5, color="#F1F5F9", alpha=0.9, zorder=0)
+    ax_b.axvline(3.5, color="#94A3B8", linestyle="--", linewidth=1.1, zorder=1)
+    ax_b.axhline(0.0, color="#0F172A", linewidth=1.15, zorder=2)
+    ax_b.yaxis.grid(True, linestyle="-", alpha=0.85, zorder=0)
+    ax_b.xaxis.grid(False)
+
+    for (label, color, vals), off in zip(delta_series, offsets):
+        bars = ax_b.bar(
+            x_b + off,
+            vals,
+            width=bar_w,
+            label=label,
+            color=color,
+            edgecolor="#1E293B",
+            linewidth=0.65,
+            zorder=3,
+        )
+        for rect, dv in zip(bars, vals):
+            pad = 0.022 * y_span
+            y_txt = dv + pad if dv >= 0.0 else dv - pad
+            va = "bottom" if dv >= 0.0 else "top"
+            ax_b.text(
+                rect.get_x() + rect.get_width() / 2.0,
+                y_txt,
+                f"{dv:+.2f}",
+                ha="center",
+                va=va,
+                fontsize=7.9,
+                fontweight="bold",
+                color="#0F172A",
+                zorder=5,
+            )
+
+    ax_b.set_xticks(x_b)
+    ax_b.set_xticklabels(layer_labels, fontsize=9.8, fontweight="bold")
+    ax_b.set_xlim(-0.55, 4.55)
+    ax_b.set_ylim(y_min, y_max)
+    ax_b.set_ylabel("Score Delta (U-Net \u2212 Contrast-GMM)", fontsize=10.4, fontweight="bold")
+    ax_b.set_title(
+        "B. Per-Layer Gain / Delta (PyTorch U-Net minus Contrast-GMM)",
+        fontsize=11.4,
+        fontweight="bold",
+        pad=46,
+    )
+    ax_b.spines["top"].set_visible(False)
+    ax_b.spines["right"].set_visible(False)
+    ax_b.legend(
+        loc="lower center",
+        ncol=4,
+        fontsize=8.9,
+        columnspacing=1.0,
+        handlelength=1.4,
+        bbox_to_anchor=(0.5, 1.04),
+    )
+
+    fig.suptitle(
+        f"Held-Out Test Benchmark (N = {n_imgs:,} Frames): Physics Contrast-GMM vs. "
+        f"PyTorch U-Net ({param_m:.2f}M Params) | "
+        f"Latency: {gmm_lat:.1f} vs. {unet_lat:.1f} ms/img",
+        fontsize=12.6,
+        fontweight="bold",
+        y=0.965,
+        color="#0F172A",
+    )
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=200)
+    plt.close(fig)
+    print(f"[Plot] Saved comparison figure -> {_to_rel_posix(output_path, project_root)}")
+
+
+def run_unet_evaluation(
+    args: argparse.Namespace,
+    cfg: Mapping[str, Any],
+    splits_data: Mapping[str, Any],
+    project_root: Path,
+) -> None:
+    """Load trained PyTorch GrapheneUNet, evaluate on val/test splits, export JSON & comparison plot."""
+    import torch
+    from graphene_pipeline.models.unet import load_unet_checkpoint
+
+    t_total0 = time.perf_counter()
+
+    default_ckpt = project_root / "outputs" / "checkpoints" / "unet_best.pt"
+    ckpt_path = (
+        _resolve_repo_path(args.checkpoint, project_root)
+        if args.checkpoint is not None
+        else default_ckpt
+    )
+    if not ckpt_path.is_file():
+        raise FileNotFoundError(
+            f"U-Net checkpoint not found at {ckpt_path}. "
+            f"Train the model first via `python scripts/train.py --config {args.config}` "
+            "or provide a valid path with `--checkpoint`."
+        )
+
+    device = _resolve_torch_device(getattr(args, "device", "auto"))
+    device_name = (
+        str(
+            torch.cuda.get_device_name(
+                device.index if device.index is not None else torch.cuda.current_device()
+            )
+        )
+        if device.type == "cuda" and torch.cuda.is_available()
+        else "CPU"
+    )
+
+    model, ckpt_meta = load_unet_checkpoint(ckpt_path, map_location=device)
+    param_count = int(model.count_parameters())
+    ckpt_epoch = int(ckpt_meta.get("epoch", 0))
+
+    num_classes = int(cfg["model"].get("num_classes", 5))
+    if int(model.num_classes) != num_classes:
+        raise ValueError(
+            f"Loaded U-Net checkpoint has num_classes={model.num_classes}, which does not "
+            f"match config model.num_classes={num_classes}."
+        )
+    class_names = {int(k): str(v) for k, v in cfg["data"]["classes"].items()}
+    patch_size = int(cfg["data"].get("patch_size", 256))
+
+    prep_cfg = cfg.get("preprocessing", {}) or {}
+    apply_flat_field = bool(prep_cfg.get("flat_field_correction", False))
+    flat_field_sigma = float(prep_cfg.get("flat_field_sigma", 50.0))
+
+    train_cfg = cfg.get("training", {}) or {}
+    eval_stride = int(train_cfg.get("eval_stride", 192))
+    eval_batch_size = int(train_cfg.get("eval_batch_size", 16))
+    min_area_px = int(train_cfg.get("min_area_px", 200))
+    contrast_clip_raw = train_cfg.get("contrast_clip", [-0.5, 1.0])
+    contrast_clip = (float(contrast_clip_raw[0]), float(contrast_clip_raw[1]))
+    use_amp = bool(train_cfg.get("use_amp", True)) and (device.type == "cuda")
+
+    train_records = list(splits_data["splits"]["train_fit"])
+    val_records = list(splits_data["splits"]["val"])
+    test_records = list(splits_data["splits"]["test"])
+
+    if args.max_images is not None:
+        if args.max_images <= 0:
+            raise ValueError(f"--max-images must be positive, got {args.max_images}.")
+        print(
+            f"[Warning] --max-images={args.max_images} active: slicing evaluated val/test splits "
+            "(quick dev run; omit --max-images for full official benchmark)."
+        )
+        val_records = val_records[: args.max_images]
+        test_records = test_records[: args.max_images]
+
+    metadata_dir = _resolve_repo_path(cfg["data"]["metadata_dir"], project_root)
+    if getattr(args, "metrics_out", None) is not None:
+        metrics_path = _resolve_repo_path(args.metrics_out, project_root)
+    else:
+        metrics_filename = "unet_metrics.json" if args.split == "test" else "unet_val_metrics.json"
+        metrics_path = metadata_dir / metrics_filename
+
+    print(
+        f"[Model] Loaded GrapheneUNet from {_to_rel_posix(ckpt_path, project_root)} "
+        f"(epoch={ckpt_epoch}, params={param_count:,}, device={device} [{device_name}], amp={use_amp})"
+    )
+
+    # ------------------------------------------------------------------
+    # Evaluate U-Net on Validation Split
+    # ------------------------------------------------------------------
+    print(f"\n[Eval] Running GrapheneUNet on Validation split ({len(val_records)} images)...")
+    val_px, val_fl, val_lat, val_diag = evaluate_unet_split(
+        model,
+        val_records,
+        project_root,
+        split_label="val",
+        num_classes=num_classes,
+        class_names=class_names,
+        patch_size=patch_size,
+        eval_stride=eval_stride,
+        eval_batch_size=eval_batch_size,
+        min_area_px=min_area_px,
+        contrast_clip=contrast_clip,
+        apply_flat_field=apply_flat_field,
+        flat_field_sigma=flat_field_sigma,
+        device=device,
+        use_amp=use_amp,
+    )
+    val_md = format_metrics_markdown(val_px, val_fl, latency_ms=val_lat["mean"])
+    print(f"\n=== U-Net Validation Split Metrics ({len(val_records)} images) ===")
+    print(val_md)
+    print(
+        f"Validation Latency: mean={val_lat['mean']:.2f} ms | "
+        f"median={val_lat['median']:.2f} ms | p95={val_lat['p95']:.2f} ms "
+        f"({val_lat['fps_mean']:.2f} FPS)"
+    )
+
+    # ------------------------------------------------------------------
+    # Evaluate U-Net on Official Held-Out Test Split (when --split test)
+    # ------------------------------------------------------------------
+    test_metrics_block: dict[str, Any] | None = None
+    test_md: str | None = None
+    test_eval_s = 0.0
+
+    if args.split == "test":
+        print(f"\n[Eval] Running GrapheneUNet on Held-Out Test split ({len(test_records)} images)...")
+        test_px, test_fl, test_lat, test_diag = evaluate_unet_split(
+            model,
+            test_records,
+            project_root,
+            split_label="test",
+            num_classes=num_classes,
+            class_names=class_names,
+            patch_size=patch_size,
+            eval_stride=eval_stride,
+            eval_batch_size=eval_batch_size,
+            min_area_px=min_area_px,
+            contrast_clip=contrast_clip,
+            apply_flat_field=apply_flat_field,
+            flat_field_sigma=flat_field_sigma,
+            device=device,
+            use_amp=use_amp,
+        )
+        test_eval_s = float(test_lat["total_eval_wall_s"])
+        test_md = format_metrics_markdown(test_px, test_fl, latency_ms=test_lat["mean"])
+        print("\n=== U-Net Official Held-Out Test Split Metrics ===")
+        print(test_md)
+        print(
+            f"Test Latency: mean={test_lat['mean']:.2f} ms | "
+            f"median={test_lat['median']:.2f} ms | p95={test_lat['p95']:.2f} ms "
+            f"({test_lat['fps_mean']:.2f} FPS)"
+        )
+        test_metrics_block = {
+            "pixel": test_px,
+            "flake": test_fl,
+            "latency_ms": test_lat,
+            "diagnostics": test_diag,
+        }
+
+    # ------------------------------------------------------------------
+    # Structured JSON Metrics Export & Optional Comparison Plot
+    # ------------------------------------------------------------------
+    val_eval_s = float(val_lat["total_eval_wall_s"])
+    plot_s = 0.0
+
+    payload: dict[str, Any] = {
+        "model": "unet",
+        "evaluated_split": args.split,
+        "checkpoint_path": _to_rel_posix(ckpt_path, project_root),
+        "splits_path": _to_rel_posix(metadata_dir / "splits.json", project_root),
+        "max_images_override": args.max_images,
+        "device": str(device),
+        "device_name": device_name,
+        "amp_enabled": bool(use_amp),
+        "parameter_count": param_count,
+        "checkpoint_epoch": ckpt_epoch,
+        "model_config": dict(ckpt_meta.get("model_config", model.config.to_dict())),
+        "inference_config": {
+            "patch_size": patch_size,
+            "eval_stride": eval_stride,
+            "eval_batch_size": eval_batch_size,
+            "min_area_px": min_area_px,
+            "contrast_clip": list(contrast_clip),
+            "apply_flat_field": apply_flat_field,
+            "flat_field_sigma": flat_field_sigma,
+            "use_amp": use_amp,
+        },
+        "split_counts": {
+            "train_fit": len(train_records),
+            "val": len(val_records),
+            "test": len(test_records),
+        },
+        "val_metrics": {
+            "pixel": val_px,
+            "flake": val_fl,
+            "latency_ms": val_lat,
+            "diagnostics": val_diag,
+        },
+        "test_metrics": test_metrics_block,
+        "val_markdown_summary": val_md,
+        "markdown_summary": test_md if test_md is not None else val_md,
+        "timing_s": {
+            "val_eval_s": round(val_eval_s, 3),
+            "test_eval_s": round(test_eval_s, 3),
+            "plot_s": 0.0,
+            "eval_run_wall_s": 0.0,
+        },
+    }
+
+    baseline_path = metadata_dir / "baseline_gmm_metrics.json"
+    if not args.no_plot and args.split == "test" and baseline_path.is_file():
+        if args.max_images is not None:
+            print(
+                f"[Plot] Skipping 06_baseline_vs_unet_comparison.png because "
+                f"--max-images={args.max_images} evaluates a partial subset rather than "
+                "all 1,362 official test images."
+            )
+        else:
+            t_plt0 = time.perf_counter()
+            with baseline_path.open("r", encoding="utf-8") as f:
+                gmm_metrics = json.load(f)
+            if gmm_metrics.get("test_metrics") is not None:
+                comp_fig_path = (
+                    project_root / "outputs" / "figures" / "06_baseline_vs_unet_comparison.png"
+                )
+                plot_baseline_vs_unet_comparison(
+                    gmm_metrics,
+                    payload,
+                    output_path=comp_fig_path,
+                    project_root=project_root,
+                )
+            plot_s = time.perf_counter() - t_plt0
+
+    eval_run_wall_s = time.perf_counter() - t_total0
+    payload["timing_s"]["plot_s"] = round(float(plot_s), 3)
+    payload["timing_s"]["eval_run_wall_s"] = round(float(eval_run_wall_s), 3)
+
+    _write_json(payload, metrics_path)
+    print(f"[Export] Saved strictly valid JSON metrics -> {_to_rel_posix(metrics_path, project_root)}")
+    print(f"[Done] U-Net evaluation wall time: {eval_run_wall_s:.1f}s")
+
+
+# Clean dispatch registry supporting both physics baseline (Step 2) and PyTorch U-Net (Step 3)
 MODEL_RUNNERS: dict[
     str,
     Callable[[argparse.Namespace, Mapping[str, Any], Mapping[str, Any], Path], None],
 ] = {
     "contrast_gmm": run_contrast_gmm_pipeline,
+    "unet": run_unet_evaluation,
 }
 
 
@@ -2211,12 +2857,24 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--checkpoint",
         type=str,
         default=None,
-        help="Optional checkpoint path (load with --skip-fit, or save destination when fitting).",
+        help="Optional checkpoint path (load with --skip-fit or --model unet, or save destination when fitting).",
     )
     parser.add_argument(
         "--skip-fit",
         action="store_true",
         help="Load an existing checkpoint without refitting or running the validation threshold sweep.",
+    )
+    parser.add_argument(
+        "--device",
+        type=str,
+        default="auto",
+        help="Compute device for PyTorch models: 'auto' (CUDA if available else CPU), 'cuda', or 'cpu'.",
+    )
+    parser.add_argument(
+        "--metrics-out",
+        type=str,
+        default=None,
+        help="Optional override output path for exported JSON metrics (used by --model unet).",
     )
     parser.add_argument(
         "--max-images",

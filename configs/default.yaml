@@ -31,6 +31,7 @@ model:
   in_channels: 3
   num_classes: 5
   base_filters: 32
+  dropout: 0.1
 
 training:
   epochs: 40
@@ -39,6 +40,21 @@ training:
   weight_decay: 0.0001
   loss: "focal_dice"           # Handles severe monolayer class imbalance
   focal_gamma: 2.0
+  eval_stride: 192
+  eval_batch_size: 16
+  patches_per_epoch: 2048
+  foreground_crop_prob: 0.75
+  contrast_clip: [-0.5, 1.0]
+  contrast_jitter_std: 0.015
+  focal_weight: 0.5
+  dice_weight: 0.5
+  bg_class_weight: 0.15
+  min_area_px: 200
+  bg_b_min_valid: 70.0
+  use_amp: true
+  grad_clip_norm: 1.0
+  num_workers: 2
+  early_stopping_patience: 10
 
 analysis:
   min_flake_area_um2: 50.0     # Minimum usable flake area for device fabrication
