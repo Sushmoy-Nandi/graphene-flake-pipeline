@@ -11,15 +11,25 @@ build/
 # Jupyter
 .ipynb_checkpoints/
 
-# Large datasets & trained artifacts (keep .gitkeep)
+# Large datasets, archives & trained artifacts (keep .gitkeep)
 data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
 outputs/checkpoints/*
 !outputs/checkpoints/.gitkeep
+*.zip
+*.part
+.extract_*
+*.pt
+*.pth
+*.ckpt
+*.onnx
 
-# Local notes / OS files
+# Local notes, secrets & IDE/OS files
+.env
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db
 Project Dsscription.png

@@ -7,19 +7,23 @@ data:
   metadata_dir: "data/metadata"
   patch_size: 256
   patch_stride: 128
-  pixel_size_um: 0.25          # Micrometers per pixel (adjust per microscope objective)
+  pixel_size_um: 0.387         # Micrometers per pixel (20x objective: 200 px ~= 30 um^2)
   train_split: 0.70
   val_split: 0.15
   test_split: 0.15
   classes:
     0: "background"
-    1: "monolayer"
-    2: "bilayer"
-    3: "few_layer"
-    4: "bulk"
+    1: "1L_monolayer"
+    2: "2L_bilayer"
+    3: "3L_trilayer"
+    4: "4L_quadlayer"
 
 preprocessing:
-  flat_field_correction: true
+  # Zenodo 2DMatGMM frames are already flat-field calibrated; unmasked Gaussian
+  # flat-fielding degrades thin-flake contrast near bulk graphite. Enable only
+  # for vignetted/uncalibrated microscopes or masked background estimation.
+  flat_field_correction: false
+  flat_field_sigma: 50.0
   use_relative_contrast: true  # C_c = (I_bg - I_flake) / I_bg
 
 model:
