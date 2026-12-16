@@ -59,6 +59,19 @@ training:
 analysis:
   min_flake_area_um2: 50.0     # Minimum usable flake area for device fabrication
   top_k_raman_candidates: 10
+  min_area_px: 200             # Matches Zenodo semantic mask threshold (~30 um^2 at 20x)
+  target_layers: [1]           # Default monolayer focus (1L); CLI supports e.g. [1, 2]
+  min_confidence: 0.65         # Confidence gate before Raman/AFM candidate ranking
+  exclude_border_flakes: true  # Exclude flakes clipped by microscope FOV border
+  cleanliness_erosion_px: 2    # Erode boundary to avoid diffraction-edge bias
+  cleanliness_sigma_ref: 0.035 # RMS contrast-std reference scale for interior uniformity
+  cleanliness_outlier_tol: 0.055 # L2 contrast deviation flagging glue residue/folds
+  target_area_um2: 400.0       # Area saturation scale for device-grade flakes
+  ranking_weights:
+    confidence: 0.30
+    cleanliness: 0.30
+    area: 0.25
+    shape: 0.15
 
 contrast_gmm:
   n_components_per_class: 2      # Captures both Blue-Teal and Violet-Purple SiO2 batches
