@@ -43,3 +43,13 @@ training:
 analysis:
   min_flake_area_um2: 50.0     # Minimum usable flake area for device fabrication
   top_k_raman_candidates: 10
+
+contrast_gmm:
+  n_components_per_class: 2      # Captures both Blue-Teal and Violet-Purple SiO2 batches
+  mahalanobis_threshold: 3.5     # Pixel gating radius in 3D RGB optical contrast space
+  min_area_px: 200               # Matches Zenodo semantic mask threshold (~30 um^2 at 20x)
+  max_pixels_per_class: 100000   # Subsample cap per class when fitting per-class GMMs
+  val_fraction: 0.20             # Stratified train/val split of the 425 official train images
+  bg_b_min_valid: 70.0           # Reject heavily tape-contaminated frames during fitting
+  fp_prob_threshold: 0.50        # Stage B classifier foreground confidence threshold
+  proposal_gt_iou_match: 0.30    # Min IoU to label a Stage A training proposal as foreground

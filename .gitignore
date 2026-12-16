@@ -25,6 +25,7 @@ outputs/checkpoints/*
 *.pth
 *.ckpt
 *.onnx
+*.joblib
 
 # Local notes, secrets & IDE/OS files
 .env
