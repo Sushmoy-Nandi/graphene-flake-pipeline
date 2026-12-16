@@ -1,0 +1,484 @@
+{
+  "model": "unet",
+  "evaluated_split": "test",
+  "checkpoint_path": "outputs/checkpoints/unet_best.pt",
+  "splits_path": "data/metadata/splits.json",
+  "max_images_override": null,
+  "device": "cuda",
+  "device_name": "Tesla T4",
+  "amp_enabled": true,
+  "parameter_count": 2769349,
+  "checkpoint_epoch": 33,
+  "model_config": {
+    "in_channels": 3,
+    "num_classes": 5,
+    "base_filters": 32,
+    "dropout": 0.1
+  },
+  "inference_config": {
+    "patch_size": 256,
+    "eval_stride": 192,
+    "eval_batch_size": 16,
+    "min_area_px": 200,
+    "contrast_clip": [
+      -0.5,
+      1.0
+    ],
+    "apply_flat_field": false,
+    "flat_field_sigma": 50.0,
+    "use_amp": true
+  },
+  "split_counts": {
+    "train_fit": 340,
+    "val": 85,
+    "test": 1362
+  },
+  "val_metrics": {
+    "pixel": {
+      "num_classes": 5,
+      "num_images": 85,
+      "total_pixels": 195840000,
+      "pixel_accuracy": 0.9995875510620915,
+      "confusion_matrix": [
+        [
+          195506616,
+          7752,
+          21509,
+          14906,
+          16519
+        ],
+        [
+          6044,
+          63193,
+          372,
+          15,
+          0
+        ],
+        [
+          4074,
+          430,
+          94248,
+          733,
+          18
+        ],
+        [
+          4636,
+          11,
+          726,
+          56668,
+          225
+        ],
+        [
+          2363,
+          8,
+          62,
+          371,
+          38501
+        ]
+      ],
+      "per_class": {
+        "0": {
+          "class_id": 0,
+          "name": "background",
+          "support_px": 195567302,
+          "pred_px": 195523733,
+          "tp": 195506616,
+          "fp": 17117,
+          "fn": 60686,
+          "iou": 0.9996022024637863,
+          "dice": 0.9998010616633031,
+          "precision": 0.9999124556403596,
+          "recall": 0.9996896925028909,
+          "is_present": true
+        },
+        "1": {
+          "class_id": 1,
+          "name": "1L_monolayer",
+          "support_px": 69624,
+          "pred_px": 71394,
+          "tp": 63193,
+          "fp": 8201,
+          "fn": 6431,
+          "iou": 0.8119884355926759,
+          "dice": 0.8962401962869988,
+          "precision": 0.8851304031151077,
+          "recall": 0.9076324256003677,
+          "is_present": true
+        },
+        "2": {
+          "class_id": 2,
+          "name": "2L_bilayer",
+          "support_px": 99503,
+          "pred_px": 116917,
+          "tp": 94248,
+          "fp": 22669,
+          "fn": 5255,
+          "iou": 0.7714369904724486,
+          "dice": 0.8709731078458552,
+          "precision": 0.806110317575716,
+          "recall": 0.9471875219842618,
+          "is_present": true
+        },
+        "3": {
+          "class_id": 3,
+          "name": "3L_trilayer",
+          "support_px": 62266,
+          "pred_px": 72693,
+          "tp": 56668,
+          "fp": 16025,
+          "fn": 5598,
+          "iou": 0.7238124433204327,
+          "dice": 0.8397809705169719,
+          "precision": 0.7795523640515593,
+          "recall": 0.9100953971669932,
+          "is_present": true
+        },
+        "4": {
+          "class_id": 4,
+          "name": "4L_quadlayer",
+          "support_px": 41305,
+          "pred_px": 55263,
+          "tp": 38501,
+          "fp": 16762,
+          "fn": 2804,
+          "iou": 0.6630444142111699,
+          "dice": 0.7973862977383812,
+          "precision": 0.6966867524383403,
+          "recall": 0.9321147560827987,
+          "is_present": true
+        }
+      },
+      "foreground_macro": {
+        "iou": 0.7425705708991818,
+        "dice": 0.8510951430970518,
+        "precision": 0.7918699592951808,
+        "recall": 0.9242575252086054,
+        "num_present_classes": 4
+      },
+      "all_class_macro": {
+        "iou": 0.7939768972121026,
+        "dice": 0.8808363268103021,
+        "precision": 0.8334784585642165,
+        "recall": 0.9393439586674625,
+        "num_present_classes": 5
+      }
+    },
+    "flake": {
+      "num_classes": 5,
+      "num_images": 85,
+      "iou_threshold": 0.5,
+      "min_area_px": 200,
+      "per_class": {
+        "1": {
+          "class_id": 1,
+          "name": "1L_monolayer",
+          "gt_flakes": 53,
+          "pred_flakes": 57,
+          "tp": 45,
+          "fp": 12,
+          "fn": 8,
+          "precision": 0.7894736842105263,
+          "recall": 0.8490566037735849,
+          "f1": 0.8181818181818182,
+          "pr_auc": 0.836805979534281,
+          "is_present": true
+        },
+        "2": {
+          "class_id": 2,
+          "name": "2L_bilayer",
+          "gt_flakes": 50,
+          "pred_flakes": 64,
+          "tp": 47,
+          "fp": 17,
+          "fn": 3,
+          "precision": 0.734375,
+          "recall": 0.94,
+          "f1": 0.8245614035087719,
+          "pr_auc": 0.8792802134033967,
+          "is_present": true
+        },
+        "3": {
+          "class_id": 3,
+          "name": "3L_trilayer",
+          "gt_flakes": 44,
+          "pred_flakes": 47,
+          "tp": 34,
+          "fp": 13,
+          "fn": 10,
+          "precision": 0.723404255319149,
+          "recall": 0.7727272727272727,
+          "f1": 0.7472527472527473,
+          "pr_auc": 0.7475577517843601,
+          "is_present": true
+        },
+        "4": {
+          "class_id": 4,
+          "name": "4L_quadlayer",
+          "gt_flakes": 19,
+          "pred_flakes": 36,
+          "tp": 17,
+          "fp": 19,
+          "fn": 2,
+          "precision": 0.4722222222222222,
+          "recall": 0.8947368421052632,
+          "f1": 0.6181818181818182,
+          "pr_auc": 0.6459756179227953,
+          "is_present": true
+        }
+      },
+      "foreground_macro": {
+        "precision": 0.6798687904379743,
+        "recall": 0.8641301796515302,
+        "f1": 0.7520444467812889,
+        "pr_auc": 0.7774048906612083,
+        "num_present_classes": 4
+      }
+    },
+    "latency_ms": {
+      "mean": 325.7824308941267,
+      "median": 307.53857499985315,
+      "p95": 390.065157600111,
+      "min": 282.7643599998737,
+      "max": 1011.7765149998377,
+      "fps_mean": 3.069533238043096,
+      "total_eval_wall_s": 44.36468153500027
+    },
+    "diagnostics": {
+      "total_tiles": 5100,
+      "mean_tiles_per_image": 60.0,
+      "amp_enabled": true,
+      "patch_size": 256,
+      "eval_stride": 192,
+      "eval_batch_size": 16,
+      "min_area_px": 200
+    }
+  },
+  "test_metrics": {
+    "pixel": {
+      "num_classes": 5,
+      "num_images": 1362,
+      "total_pixels": 3138048000,
+      "pixel_accuracy": 0.9992289024897006,
+      "confusion_matrix": [
+        [
+          3131468734,
+          275486,
+          857490,
+          414817,
+          126785
+        ],
+        [
+          147653,
+          1171742,
+          4565,
+          146,
+          17
+        ],
+        [
+          166014,
+          13582,
+          1197766,
+          14533,
+          390
+        ],
+        [
+          95903,
+          402,
+          11203,
+          1005098,
+          10649
+        ],
+        [
+          268985,
+          56,
+          573,
+          10492,
+          784919
+        ]
+      ],
+      "per_class": {
+        "0": {
+          "class_id": 0,
+          "name": "background",
+          "support_px": 3133143312,
+          "pred_px": 3132147289,
+          "tp": 3131468734,
+          "fp": 678555,
+          "fn": 1674578,
+          "iou": 0.9992491171802779,
+          "dice": 0.999624417580946,
+          "precision": 0.9997833578892081,
+          "recall": 0.9994655277996425,
+          "is_present": true
+        },
+        "1": {
+          "class_id": 1,
+          "name": "1L_monolayer",
+          "support_px": 1324123,
+          "pred_px": 1461268,
+          "tp": 1171742,
+          "fp": 289526,
+          "fn": 152381,
+          "iou": 0.7261442854053143,
+          "dice": 0.8413483062162548,
+          "precision": 0.8018665980504602,
+          "recall": 0.8849193013035798,
+          "is_present": true
+        },
+        "2": {
+          "class_id": 2,
+          "name": "2L_bilayer",
+          "support_px": 1392285,
+          "pred_px": 2071597,
+          "tp": 1197766,
+          "fp": 873831,
+          "fn": 194519,
+          "iou": 0.5285545841430889,
+          "dice": 0.6915743665632952,
+          "precision": 0.5781848496594656,
+          "recall": 0.860287943919528,
+          "is_present": true
+        },
+        "3": {
+          "class_id": 3,
+          "name": "3L_trilayer",
+          "support_px": 1123255,
+          "pred_px": 1445086,
+          "tp": 1005098,
+          "fp": 439988,
+          "fn": 118157,
+          "iou": 0.642956981096349,
+          "dice": 0.7826826733677499,
+          "precision": 0.6955281554177398,
+          "recall": 0.8948083916830996,
+          "is_present": true
+        },
+        "4": {
+          "class_id": 4,
+          "name": "4L_quadlayer",
+          "support_px": 1065025,
+          "pred_px": 922760,
+          "tp": 784919,
+          "fp": 137841,
+          "fn": 280106,
+          "iou": 0.6525406820044793,
+          "dice": 0.7897423514112442,
+          "precision": 0.8506209631973645,
+          "recall": 0.7369958451679538,
+          "is_present": true
+        }
+      },
+      "foreground_macro": {
+        "iou": 0.6375491331623079,
+        "dice": 0.776336924389636,
+        "precision": 0.7315501415812575,
+        "recall": 0.8442528705185403,
+        "num_present_classes": 4
+      },
+      "all_class_macro": {
+        "iou": 0.7098891299659018,
+        "dice": 0.820994423027898,
+        "precision": 0.7851967848428476,
+        "recall": 0.8752954019747607,
+        "num_present_classes": 5
+      }
+    },
+    "flake": {
+      "num_classes": 5,
+      "num_images": 1362,
+      "iou_threshold": 0.5,
+      "min_area_px": 200,
+      "per_class": {
+        "1": {
+          "class_id": 1,
+          "name": "1L_monolayer",
+          "gt_flakes": 1058,
+          "pred_flakes": 1189,
+          "tp": 847,
+          "fp": 342,
+          "fn": 211,
+          "precision": 0.712363330529857,
+          "recall": 0.8005671077504726,
+          "f1": 0.7538940809968846,
+          "pr_auc": 0.7533556504350392,
+          "is_present": true
+        },
+        "2": {
+          "class_id": 2,
+          "name": "2L_bilayer",
+          "gt_flakes": 1028,
+          "pred_flakes": 1163,
+          "tp": 774,
+          "fp": 389,
+          "fn": 254,
+          "precision": 0.6655202063628547,
+          "recall": 0.7529182879377432,
+          "f1": 0.7065267001369238,
+          "pr_auc": 0.6927386452354681,
+          "is_present": true
+        },
+        "3": {
+          "class_id": 3,
+          "name": "3L_trilayer",
+          "gt_flakes": 648,
+          "pred_flakes": 915,
+          "tp": 529,
+          "fp": 386,
+          "fn": 119,
+          "precision": 0.5781420765027322,
+          "recall": 0.816358024691358,
+          "f1": 0.6769033909149071,
+          "pr_auc": 0.7481303370001828,
+          "is_present": true
+        },
+        "4": {
+          "class_id": 4,
+          "name": "4L_quadlayer",
+          "gt_flakes": 511,
+          "pred_flakes": 608,
+          "tp": 355,
+          "fp": 253,
+          "fn": 156,
+          "precision": 0.5838815789473685,
+          "recall": 0.6947162426614482,
+          "f1": 0.6344950848972297,
+          "pr_auc": 0.5994357227878397,
+          "is_present": true
+        }
+      },
+      "foreground_macro": {
+        "precision": 0.6349767980857031,
+        "recall": 0.7661399157602555,
+        "f1": 0.6929548142364863,
+        "pr_auc": 0.6984150888646324,
+        "num_present_classes": 4
+      }
+    },
+    "latency_ms": {
+      "mean": 313.4152101035284,
+      "median": 301.0541485000431,
+      "p95": 369.17262114991445,
+      "min": 278.35341299987704,
+      "max": 451.5080480000506,
+      "fps_mean": 3.190655615181141,
+      "total_eval_wall_s": 698.7835263760003
+    },
+    "diagnostics": {
+      "total_tiles": 81720,
+      "mean_tiles_per_image": 60.0,
+      "amp_enabled": true,
+      "patch_size": 256,
+      "eval_stride": 192,
+      "eval_batch_size": 16,
+      "min_area_px": 200
+    }
+  },
+  "val_markdown_summary": "| Class | Support (px) | Px IoU | Px Dice | Px Prec | Px Rec | GT Flakes | Pred Flakes | Flake Prec | Flake Rec | Flake F1 | PR-AUC |\n| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| background | 195,567,302 | 0.9996 | 0.9998 | 0.9999 | 0.9997 | - | - | - | - | - | - |\n| 1L_monolayer | 69,624 | 0.8120 | 0.8962 | 0.8851 | 0.9076 | 53 | 57 | 0.7895 | 0.8491 | 0.8182 | 0.8368 |\n| 2L_bilayer | 99,503 | 0.7714 | 0.8710 | 0.8061 | 0.9472 | 50 | 64 | 0.7344 | 0.9400 | 0.8246 | 0.8793 |\n| 3L_trilayer | 62,266 | 0.7238 | 0.8398 | 0.7796 | 0.9101 | 44 | 47 | 0.7234 | 0.7727 | 0.7473 | 0.7476 |\n| 4L_quadlayer | 41,305 | 0.6630 | 0.7974 | 0.6967 | 0.9321 | 19 | 36 | 0.4722 | 0.8947 | 0.6182 | 0.6460 |\n| **Foreground Macro** | - | **0.7426** | **0.8511** | **0.7919** | **0.9243** | - | - | **0.6799** | **0.8641** | **0.7520** | **0.7774** |\n| **All-Class Macro** | - | 0.7940 | 0.8808 | 0.8335 | 0.9393 | - | - | - | - | - | - |\n\n**Pixel Accuracy:** 99.96% | **Images:** 85 | **Flake Matching:** IoU >= 0.50, area >= 200 px | **Latency:** 325.78 ms/img (3.07 FPS)",
+  "markdown_summary": "| Class | Support (px) | Px IoU | Px Dice | Px Prec | Px Rec | GT Flakes | Pred Flakes | Flake Prec | Flake Rec | Flake F1 | PR-AUC |\n| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| background | 3,133,143,312 | 0.9992 | 0.9996 | 0.9998 | 0.9995 | - | - | - | - | - | - |\n| 1L_monolayer | 1,324,123 | 0.7261 | 0.8413 | 0.8019 | 0.8849 | 1,058 | 1,189 | 0.7124 | 0.8006 | 0.7539 | 0.7534 |\n| 2L_bilayer | 1,392,285 | 0.5286 | 0.6916 | 0.5782 | 0.8603 | 1,028 | 1,163 | 0.6655 | 0.7529 | 0.7065 | 0.6927 |\n| 3L_trilayer | 1,123,255 | 0.6430 | 0.7827 | 0.6955 | 0.8948 | 648 | 915 | 0.5781 | 0.8164 | 0.6769 | 0.7481 |\n| 4L_quadlayer | 1,065,025 | 0.6525 | 0.7897 | 0.8506 | 0.7370 | 511 | 608 | 0.5839 | 0.6947 | 0.6345 | 0.5994 |\n| **Foreground Macro** | - | **0.6375** | **0.7763** | **0.7316** | **0.8443** | - | - | **0.6350** | **0.7661** | **0.6930** | **0.6984** |\n| **All-Class Macro** | - | 0.7099 | 0.8210 | 0.7852 | 0.8753 | - | - | - | - | - | - |\n\n**Pixel Accuracy:** 99.92% | **Images:** 1,362 | **Flake Matching:** IoU >= 0.50, area >= 200 px | **Latency:** 313.42 ms/img (3.19 FPS)",
+  "timing_s": {
+    "val_eval_s": 44.365,
+    "test_eval_s": 698.784,
+    "plot_s": 0.0,
+    "eval_run_wall_s": 743.585
+  }
+}
