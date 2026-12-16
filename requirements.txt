@@ -1,0 +1,28 @@
+# Core scientific & tabular stack
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+matplotlib>=3.8
+seaborn>=0.13
+pyyaml>=6.0
+tqdm>=4.66
+
+# Computer vision & image processing
+opencv-python>=4.9
+scikit-image>=0.22
+Pillow>=10.2
+albumentations>=1.4
+
+# Machine learning & deep learning
+torch>=2.2
+torchvision>=0.17
+scikit-learn>=1.4
+
+# Process optimization & explainability
+optuna>=3.6
+shap>=0.45
+
+# Demo UI & testing
+streamlit>=1.35
+pytest>=8.0
+jupyter>=1.0

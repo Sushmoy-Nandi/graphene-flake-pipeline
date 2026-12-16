@@ -1,0 +1,41 @@
+# Default experiment configuration for graphene flake segmentation & analysis
+seed: 42
+
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  metadata_dir: "data/metadata"
+  patch_size: 256
+  patch_stride: 128
+  pixel_size_um: 0.25          # Micrometers per pixel (adjust per microscope objective)
+  train_split: 0.70
+  val_split: 0.15
+  test_split: 0.15
+  classes:
+    0: "background"
+    1: "monolayer"
+    2: "bilayer"
+    3: "few_layer"
+    4: "bulk"
+
+preprocessing:
+  flat_field_correction: true
+  use_relative_contrast: true  # C_c = (I_bg - I_flake) / I_bg
+
+model:
+  name: "unet"                 # Options: "unet", "contrast_gmm"
+  in_channels: 3
+  num_classes: 5
+  base_filters: 32
+
+training:
+  epochs: 40
+  batch_size: 16
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  loss: "focal_dice"           # Handles severe monolayer class imbalance
+  focal_gamma: 2.0
+
+analysis:
+  min_flake_area_um2: 50.0     # Minimum usable flake area for device fabrication
+  top_k_raman_candidates: 10
