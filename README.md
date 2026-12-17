@@ -1,89 +1,86 @@
-# Graphene Flake Detection & Yield Analytics Pipeline
+# Graphene flake detection and yield analysis
 
-[![Live Demo](https://img.shields.io/badge/Streamlit-Live%20Demo-FF4B4B?logo=streamlit&logoColor=white)](https://graphene-flake-pipeline.streamlit.app/)
-[![Kaggle GPU Notebook](https://img.shields.io/badge/Kaggle-GPU%20Training%20%26%20Eval-20BEFF?logo=kaggle&logoColor=white)](https://www.kaggle.com/code/sushmoynandi/graphene-flake-pipeline)
-[![Dataset DOI](https://img.shields.io/badge/Zenodo-10.5281%2Fzenodo.8042835-blue)](https://doi.org/10.5281/zenodo.8042835)
-[![Tests](https://img.shields.io/badge/pytest-160%20passing-brightgreen)](#quick-start)
+[![Live Demo](https://img.shields.io/badge/demo-streamlit-5ea8d8)](https://graphene-flake-pipeline.streamlit.app/)
+[![Kaggle Notebook](https://img.shields.io/badge/training-kaggle_T4_GPU-5ea8d8)](https://www.kaggle.com/code/sushmoynandi/graphene-flake-pipeline)
+[![Zenodo Dataset](https://img.shields.io/badge/dataset-10.5281%2Fzenodo.8042835-5ea8d8)](https://doi.org/10.5281/zenodo.8042835)
 
-End-to-end computer vision, deep learning, flake characterization, and process-optimization pipeline for mechanically exfoliated graphene (`1L`–`4L`) on $\text{SiO}_2/\text{Si}$ optical microscopy chips (`Image → Detect → Analyse → Improve`), complete with a `flakedemo`-inspired interactive Streamlit dashboard.
+This project finds and classifies mechanically exfoliated graphene flakes (1L to 4L) in optical microscope images on SiO2/Si wafers, ranks the best candidates for Raman or AFM checks, and tests Bayesian optimization for cleanroom exfoliation recipes.
 
-## Reproducible Cloud Training
+You can try the trained models in the [live Streamlit app](https://graphene-flake-pipeline.streamlit.app/) or reproduce the full 40-epoch PyTorch U-Net training and 1,362-image evaluation in the [public Kaggle notebook](https://www.kaggle.com/code/sushmoynandi/graphene-flake-pipeline). All three executed notebooks are also saved in the repo: [01_eda_optical_contrast.ipynb](notebooks/01_eda_optical_contrast.ipynb), [02_baseline_vs_dl_eval.ipynb](notebooks/02_baseline_vs_dl_eval.ipynb), and [03_yield_optimization_demo.ipynb](notebooks/03_yield_optimization_demo.ipynb).
 
-Full 40-epoch PyTorch U-Net training (`--amp --cache-ram` on a Kaggle Tesla T4 GPU) and held-out test evaluation on all `1,362` official microscopy frames are publicly reproducible on Kaggle:
+## How the pipeline works
 
-- **Public Kaggle Notebook:** [kaggle.com/code/sushmoynandi/graphene-flake-pipeline](https://www.kaggle.com/code/sushmoynandi/graphene-flake-pipeline)
-- **Executed Notebooks in Repo:** [01_eda_optical_contrast.ipynb](notebooks/01_eda_optical_contrast.ipynb) · [02_baseline_vs_dl_eval.ipynb](notebooks/02_baseline_vs_dl_eval.ipynb) · [03_yield_optimization_demo.ipynb](notebooks/03_yield_optimization_demo.ipynb)
+1. Preprocessing ([preprocessing.py](src/graphene_pipeline/preprocessing.py)) converts each image to relative RGB optical contrast against the bare substrate median: $C_c = (I_{\text{bg}, c} - I_{\text{flake}, c}) / I_{\text{bg}, c}$. Checking the Zenodo dataset first ([01_eda_optical_contrast.ipynb](notebooks/01_eda_optical_contrast.ipynb)) showed that the images are already flat-field calibrated (under 0.01 brightness spread across quadrants) and come from two SiO2 wafer batches, `blue_teal` and `violet_purple`. Relative contrast separates 1L to 4L cleanly, stepping by roughly +0.10 per layer in $C_R$ and $C_G$. Gaussian flat-field correction is also implemented and can be turned on in the config if a microscope has uneven lighting.
 
-## Pipeline Overview
+2. Segmentation ([models/](src/graphene_pipeline/models/)) compares two approaches on the same split. The baseline ([contrast_gmm.py](src/graphene_pipeline/models/contrast_gmm.py)) fits a two-component 3D optical-contrast GMM per layer (Stage A, sped up with an exact Cauchy-Schwarz bounding-box check) and filters out dust or tape false positives with a Logistic Regression classifier on flake features (Stage B). The deep learning model ([unet.py](src/graphene_pipeline/models/unet.py)) is a 4-level PyTorch `GrapheneUNet` (2.77M parameters) trained with 75% flake-centered patches, D4 flips and rotations, and Focal ($\gamma = 2.0$) plus Foreground Soft Dice loss. At test time it runs over 60 overlapping Hann-blended tiles per 1920x1200 frame.
 
-1. **Preprocess (`preprocessing.py`)**: Substrate-median relative RGB optical contrast $C_c = (I_{\text{bg}, c} - I_{\text{flake}, c}) / I_{\text{bg}, c}$ plus optional Gaussian flat-field correction. Empirical EDA ([01_eda_optical_contrast.ipynb](notebooks/01_eda_optical_contrast.ipynb)) showed the Zenodo frames are already illumination-calibrated (`< 0.01` quadrant spread) and span two $\text{SiO}_2$ substrate batches (`blue_teal` and `violet_purple`); relative contrast separates `1L`–`4L` cleanly (`~+0.10/layer` in $C_R, C_G$).
-2. **Detect & Segment (`models/`)**:
-   - **Physics Baseline (`contrast_gmm.py`)**: Two-component-per-layer 3D RGB optical-contrast GMM (Stage A) with exact Cauchy-Schwarz bounding-box pre-filtering + flake-level Logistic Regression false-positive filter (Stage B).
-   - **Deep Learning (`unet.py`)**: 4-level PyTorch `GrapheneUNet` (`2.77M` params) trained with foreground-aware patch sampling (`75%` flake-centered), D4 dihedral symmetries, and Focal ($\gamma = 2.0$) + Foreground Soft Dice loss, evaluated via Hann-blended overlapping sliding windows (`60` tiles per `1920x1200` chip).
-3. **Analyze (`analyze.py`, `scripts/infer.py`)**: Per-flake layer class (`1L`–`4L`), calibrated physical area ($\mu\text{m}^2$ at `0.387 µm/px`), morphology (aspect ratio, solidity, circularity), boundary-eroded interior optical cleanliness score, and Top-K Raman/AFM verification shortlist.
-4. **Improve (`optimize.py`, `03_yield_optimization_demo.ipynb`)**: Chip-level exfoliation log schema linking 7 cleanroom process parameters to usable monolayer yield via zero-leakage 5-fold CV tree surrogates, grouped SHAP attribution, and Optuna TPE Bayesian recipe optimization.
-5. **Inspect (`app/demo.py`)**: Interactive 3-tab Streamlit web application with 4 bundled held-out Zenodo sample chips, live image upload, Contrast-GMM vs. PyTorch U-Net switching, filterable Flake Gallery, Raman/AFM targeting crosshairs, and an interactive cleanroom recipe optimizer.
+3. Flake analysis ([analyze.py](src/graphene_pipeline/analyze.py), [scripts/infer.py](scripts/infer.py)) measures each detected flake's layer class, area in $\mu\text{m}^2$ (at 0.387 µm/px), aspect ratio, solidity, circularity, interior cleanliness score, and Top-K Raman/AFM priority.
 
-## Held-Out Test Benchmark (`1,362` Official `1920x1200` Frames)
+4. Yield optimization ([optimize.py](src/graphene_pipeline/optimize.py), [03_yield_optimization_demo.ipynb](notebooks/03_yield_optimization_demo.ipynb)) links seven cleanroom exfoliation parameters to usable monolayer yield per chip using 5-fold cross-validated tree models, grouped SHAP scores, and Optuna TPE search.
 
-Both models were trained and validated on the identical zero-leakage split ([data/metadata/splits.json](data/metadata/splits.json): `340` train-fit / `85` validation) and evaluated once on all `1,362` official test frames (`3,245` ground-truth flakes, `IoU >= 0.50`, `area >= 200 px`). Full JSON logs live in [baseline_gmm_metrics.json](data/metadata/baseline_gmm_metrics.json) and [unet_metrics.json](data/metadata/unet_metrics.json).
+5. Inspection app ([app/demo.py](app/demo.py)) wraps the whole workflow into a three-tab Streamlit interface with four bundled held-out test chips, custom image upload, model switching, a filterable flake gallery, Raman crosshairs, and a recipe simulator.
+
+## Test results (1,362 held-out images)
+
+Both models were trained on the same split ([data/metadata/splits.json](data/metadata/splits.json): 340 train, 85 validation) and tested once on all 1,362 official Zenodo test images (3,245 ground-truth flakes, `IoU >= 0.50`, `area >= 200 px`). Raw evaluation logs are in [baseline_gmm_metrics.json](data/metadata/baseline_gmm_metrics.json) and [unet_metrics.json](data/metadata/unet_metrics.json).
 
 | Class | Px IoU (GMM / U-Net) | Px Dice (GMM / U-Net) | Flake Rec (GMM / U-Net) | Flake F1 (GMM / U-Net) | Flake PR-AUC (GMM / U-Net) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **1L (Monolayer)** | `0.719` / **`0.726`** | `0.836` / **`0.841`** | `0.685` / **`0.801`** | `0.749` / **`0.754`** | `0.646` / **`0.753`** (`+0.107`) |
-| **2L (Bilayer)** | **`0.695`** / `0.529` | **`0.820`** / `0.692` | `0.671` / **`0.753`** | `0.704` / **`0.707`** | `0.602` / **`0.693`** (`+0.091`) |
-| **3L (Trilayer)** | **`0.718`** / `0.643` | **`0.836`** / `0.783` | `0.772` / **`0.816`** | **`0.740`** / `0.677` | `0.704` / **`0.748`** (`+0.044`) |
-| **4L (Quadlayer)** | `0.549` / **`0.653`** | `0.709` / **`0.790`** | `0.525` / **`0.695`** | `0.581` / **`0.634`** | `0.456` / **`0.599`** (`+0.143`) |
-| **FG Macro (`1L`–`4L`)** | **`0.670`** / `0.638` | **`0.800`** / `0.776` | `0.663` / **`0.766`** | `0.693` / `0.693` | `0.602` / **`0.698`** (`+0.096`) |
+| 1L (Monolayer) | 0.719 / **0.726** | 0.836 / **0.841** | 0.685 / **0.801** | 0.749 / **0.754** | 0.646 / **0.753** (+0.107) |
+| 2L (Bilayer) | **0.695** / 0.529 | **0.820** / 0.692 | 0.671 / **0.753** | 0.704 / **0.707** | 0.602 / **0.693** (+0.091) |
+| 3L (Trilayer) | **0.718** / 0.643 | **0.836** / 0.783 | 0.772 / **0.816** | **0.740** / 0.677 | 0.704 / **0.748** (+0.044) |
+| 4L (Quadlayer) | 0.549 / **0.653** | 0.709 / **0.790** | 0.525 / **0.695** | 0.581 / **0.634** | 0.456 / **0.599** (+0.143) |
+| FG macro (1L to 4L) | **0.670** / 0.638 | **0.800** / 0.776 | 0.663 / **0.766** | 0.693 / 0.693 | 0.602 / **0.698** (+0.096) |
 
-- **Inference speed:** Contrast-GMM runs at `169.8 ms/img` (`5.89 FPS`) on CPU; 60-tile PyTorch U-Net runs at `313.4 ms/img` (`3.19 FPS`) on a Tesla T4 GPU.
-- **Practical takeaway:** PyTorch U-Net improves **Flake PR-AUC across every layer (`+9.6 pp` macro; `+10.7 pp` on 1L monolayers, `+14.3 pp` on 4L)**, lifts monolayer recall from `68.5%` to `80.1%`, and eliminates pixel-level salt-and-pepper holes inside flake masks. Contrast-GMM remains faster on CPU and higher-precision at default thresholds (`0.881` vs `0.732` pixel precision) due to Stage B FP gating.
+Contrast-GMM runs at 169.8 ms per image (5.89 FPS) on CPU, while the 60-tile PyTorch U-Net runs at 313.4 ms per image (3.19 FPS) on a Tesla T4 GPU.
 
-![RGB Optical Contrast Clusters](outputs/figures/02_rgb_optical_contrast_clusters.png)
-![Baseline vs U-Net Comparison](outputs/figures/06_baseline_vs_unet_comparison.png)
-![Qualitative Overlays](outputs/figures/07_qualitative_gmm_vs_unet_overlays.png)
+PyTorch U-Net improves Flake PR-AUC on every layer (+9.6 percentage points macro, +10.7 on 1L monolayers, and +14.3 on 4L). It also lifts monolayer recall from 68.5% to 80.1% and produces cleaner masks without salt-and-pepper holes. Contrast-GMM is much faster on CPU and keeps higher pixel precision at default thresholds (0.881 vs 0.732) because of its Stage B classifier.
 
-## Flake Characterization & Top-K Raman/AFM Verification
+![RGB optical contrast clusters](outputs/figures/02_rgb_optical_contrast_clusters.png)
+![Contrast-GMM vs PyTorch U-Net comparison](outputs/figures/06_baseline_vs_unet_comparison.png)
+![Qualitative segmentation overlays](outputs/figures/07_qualitative_gmm_vs_unet_overlays.png)
 
-[analyze.py](src/graphene_pipeline/analyze.py) and [scripts/infer.py](scripts/infer.py) convert either model's segmentation predictions into a structured per-flake CSV catalog and a prioritized Top-K shortlist for Raman spectroscopy (`2D/G` peak ratio) or AFM confirmation:
+## Flake analysis and Raman candidate ranking
 
-- **Physics-informed cleanliness score:** Erodes each flake mask by `2 px` to remove diffraction-edge bias, then scores interior RGB optical-contrast uniformity (`interior_contrast_std`) and outlier pixel fraction (`residue_pixel_frac`) to flag adhesive glue residue, wrinkles, or bubbles.
-- **Held-out Precision@10 verification (`IoU >= 0.50`, exact `1L` class match):**
-  - **Contrast-GMM (`150` test frames, `298` detected flakes):** **`10/10` (`100%`)** verified `1L` monolayers (`IoU 0.64–0.94`, `179.2 ms/img` CPU mean). See [top_k_raman_candidates_contrast_gmm.json](outputs/catalogs/top_k_raman_candidates_contrast_gmm.json).
-  - **PyTorch U-Net (`35` test frames, `164` detected flakes):** **`4/4` (`100%`)** Precision@4 and **`7/10` (`70%`)** Precision@10, with the interior cleanliness gate automatically flagging glare/residue false positives as `"Raman + AFM"` prior to measurement. See [top_k_raman_candidates_unet.json](outputs/catalogs/top_k_raman_candidates_unet.json).
+[analyze.py](src/graphene_pipeline/analyze.py) and [scripts/infer.py](scripts/infer.py) turn either model's predictions into a CSV flake catalog and a ranked shortlist for Raman spectroscopy (2D/G ratio) or AFM checks.
 
-![Top-K Raman/AFM Verification Candidates](outputs/figures/08_top_k_raman_candidates.png)
+To score surface cleanliness without picking up diffraction fringes at flake edges, each mask is eroded by 2 pixels before measuring interior contrast spread (`interior_contrast_std`) and outlier pixel fraction (`residue_pixel_frac`). Dirty areas like tape glue, wrinkles, or bubbles lower the score automatically.
 
-## Exfoliation Yield Optimization ("Improve" Stage)
+Checked against ground truth on held-out test images (`IoU >= 0.50`, exact 1L match):
 
-> **Data Provenance Note:** The open-source Zenodo 2DMatGMM dataset (`10.5281/zenodo.8042835`) provides optical microscopy frames and semantic layer masks, not cleanroom exfoliation process logs. Accordingly, [simulated_exfoliation_logs.csv](data/metadata/simulated_exfoliation_logs.csv) (`120` chips, explicitly flagged `is_simulated=True`, `data_source="simulated_calibrated"`) is a physics-inspired synthetic cleanroom dataset calibrated to empirical Zenodo monolayer distributions. Both `aggregate_chip_yield()` (tested directly on real Step 4 catalog chips) and `validate_exfoliation_log_df()` accept real cleanroom CSV logs with zero code changes.
+- Contrast-GMM (150 test frames, 298 flakes) hit 10/10 (100%) Precision@10 with IoU between 0.64 and 0.94 at 179.2 ms per image on CPU ([top_k_raman_candidates_contrast_gmm.json](outputs/catalogs/top_k_raman_candidates_contrast_gmm.json)).
+- PyTorch U-Net (35 test frames, 164 flakes) hit 4/4 (100%) Precision@4 and 7/10 (70%) Precision@10, and the cleanliness check flagged its glare and residue false positives as `"Raman + AFM"` before measurement ([top_k_raman_candidates_unet.json](outputs/catalogs/top_k_raman_candidates_unet.json)).
 
-Full analysis and reproducibility logs are in [03_yield_optimization_demo.ipynb](notebooks/03_yield_optimization_demo.ipynb) and [yield_optimization_report.json](data/metadata/yield_optimization_report.json):
+![Top-K Raman and AFM candidates](outputs/figures/08_top_k_raman_candidates.png)
 
-- **Zero-leakage 5-fold CV surrogate (`N = 120` chips):** `GradientBoostingRegressor` achieves **`CV R² = 0.830`** (`MAE = 0.070`, `RMSE = 0.100`), outperforming a `RandomForestRegressor` ablation (`CV R² = 0.769`, `MAE = 0.086`).
-- **Grouped SHAP attribution (`TreeExplainer`, max local additivity error `1.36e-15`):** Top yield drivers are post-contact bake temperature (`0.1051`, `32.5%`), substrate cleaning (`0.0965`, `29.8%`; `o2_plasma = +0.125` vs `solvent_only = -0.145`), peel speed (`0.0391`, `12.1%`), and relative humidity (`0.0334`, `10.3%`).
-- **Optuna TPE Bayesian Optimization (`80` trials, `seed=42`):** Improves predicted yield from observed baseline mean `0.566` (`SD = 0.243`) to **`0.936 ± 0.017`** (`+65.3%` lift over observed mean). All 5 diverse Top-5 recommended cleanroom recipes converge on `o2_plasma` substrate activation, `100–124 °C` post-contact bake, and slow peeling (`0.7–3.9 mm/s`).
+## Exfoliation yield optimization
 
-![Grouped SHAP Feature Importance](outputs/figures/09_yield_feature_importance_shap.png)
-![Bayesian Cleanroom Recipe Optimization](outputs/figures/10_bayesian_recipe_optimization.png)
+> Note on data source: The Zenodo 2DMatGMM dataset only contains microscope images and layer masks. It does not include cleanroom exfoliation logs. Because of that, [simulated_exfoliation_logs.csv](data/metadata/simulated_exfoliation_logs.csv) (120 chips, marked `is_simulated=True` and `data_source="simulated_calibrated"`) is a synthetic dataset matched to real Zenodo monolayer distributions. The aggregation helper (`aggregate_chip_yield()`) and CSV validator (`validate_exfoliation_log_df()`) accept real cleanroom logs in the same schema without changing any code.
 
-## Interactive Web Demo & Deployment (`app/demo.py`)
+Full details are in [03_yield_optimization_demo.ipynb](notebooks/03_yield_optimization_demo.ipynb) and [yield_optimization_report.json](data/metadata/yield_optimization_report.json).
 
-- **Live Web App:** [graphene-flake-pipeline.streamlit.app](https://graphene-flake-pipeline.streamlit.app/)
+Using 5-fold cross-validation across the 120 chips, `GradientBoostingRegressor` gets CV $R^2 = 0.830$ (MAE 0.070, RMSE 0.100), ahead of a `RandomForestRegressor` baseline (CV $R^2 = 0.769$, MAE 0.086). Grouped SHAP values from `TreeExplainer` (max additivity error 1.36e-15) rank post-contact bake temperature (0.1051, 32.5%) and substrate cleaning (0.0965, 29.8%, with `o2_plasma` at +0.125 vs `solvent_only` at -0.145) as the main drivers, followed by peel speed (0.0391, 12.1%) and relative humidity (0.0334, 10.3%).
 
-[app/demo.py](app/demo.py) provides a 3-tab scientific Streamlit dashboard inspired by `flakedemo.uslu.tech`:
+Running 80 Optuna TPE trials (`seed=42`) lifts predicted yield from the observed mean of 0.566 (SD 0.243) to 0.936 ± 0.017 (+65.3%). All five top recipes suggested by Optuna use `o2_plasma` cleaning, a 100 to 124 °C bake, and slow peeling (0.7 to 3.9 mm/s).
 
-- **Tab 1 — Live Flake Inspector & Filterable Flake Gallery:** Bundled with 4 MIT-licensed held-out Zenodo test chips ([app/sample_chips/](app/sample_chips/README.md)) spanning both `blue_teal` and `violet_purple` substrates, plus custom image upload, one-click **Contrast-GMM vs. PyTorch U-Net** switching, RGB optical contrast heatmaps, Top-K Raman/AFM targeting crosshairs, a sortable flake crop gallery, and CSV/JSON catalog downloads.
-- **Tab 2 — Exfoliation Yield & Recipe Optimizer:** Real cleanroom CSV uploader, interactive 7-parameter "What-If" yield predictor (`mean ± std`), grouped SHAP importance chart, and live on-demand Optuna Bayesian recipe optimization.
-- **Tab 3 — Benchmark & Pipeline Overview:** Live view of held-out 1,362-frame model metrics and pipeline figures.
+![Grouped SHAP feature importance](outputs/figures/09_yield_feature_importance_shap.png)
+![Optuna Bayesian recipe optimization](outputs/figures/10_bayesian_recipe_optimization.png)
 
-### Running Locally or in Docker / Hugging Face Spaces
+## Web app
+
+The live app is hosted at [graphene-flake-pipeline.streamlit.app](https://graphene-flake-pipeline.streamlit.app/) and built in [app/demo.py](app/demo.py), loosely inspired by `flakedemo.uslu.tech`. It has three tabs:
+
+1. Flake inspector: inspect four bundled MIT-licensed Zenodo test chips ([app/sample_chips/](app/sample_chips/README.md)) covering both `blue_teal` and `violet_purple` wafers, or upload your own microscope image. You can switch between Contrast-GMM and PyTorch U-Net, view optical contrast maps and Top-K Raman crosshairs, sort cropped flake cards, and export CSV or JSON catalogs.
+2. Yield optimizer: upload a real cleanroom CSV (or test the default simulated log), change the seven exfoliation parameters to see live predicted yield (mean ± std), inspect SHAP importance, and run Optuna search on demand.
+3. Held-out benchmark: view the 1,362-image model metrics and saved pipeline figures.
+
+### Setup and commands or with Docker
 
 ```bash
-# Local Streamlit launch
+# Run locally with Streamlit
 streamlit run app/demo.py
 
-# Docker build & run (compatible with Hugging Face Spaces Docker SDK & AWS App Runner, port 7860)
+# Or build and run in Docker (port 7860)
 docker build -t graphene-flake-demo .
 docker run -p 7860:7860 \
   -e GRAPHENE_GMM_URL="https://<release-url>/contrast_gmm.joblib" \
@@ -91,37 +88,38 @@ docker run -p 7860:7860 \
   graphene-flake-demo
 ```
 
-When deploying to **Hugging Face Spaces**, mount trained checkpoints locally under `outputs/checkpoints/` or set `GRAPHENE_GMM_URL` / `GRAPHENE_UNET_URL` (HTTPS-only) to auto-download weights from a GitHub Release on startup.
+For cloud deployments (such as Streamlit Community Cloud or Docker containers), either place `contrast_gmm.joblib` and `unet_best.pt` under `outputs/checkpoints/` or set `GRAPHENE_GMM_URL` and `GRAPHENE_UNET_URL` (HTTPS only) to download them from a GitHub Release on startup.
 
-## Project Structure
+## Project layout
 
 ```text
 graphene-flake-pipeline/
+├── .streamlit/               # Dark graphite Streamlit theme config
 ├── app/
-│   ├── demo.py               # 3-tab flakedemo-inspired Streamlit inspection & recipe app
-│   └── sample_chips/         # 4 curated MIT-licensed held-out Zenodo chips (1.17 MB)
-├── configs/                  # YAML experiment, analysis & optimization configs
+│   ├── demo.py               # 3-tab Streamlit inspection and recipe app
+│   └── sample_chips/         # 4 MIT-licensed held-out Zenodo test chips (1.17 MB)
+├── configs/                  # YAML experiment, analysis, and optimization settings
 ├── data/
-│   ├── raw/                  # Original optical microscopy images & masks (gitignored)
-│   ├── processed/            # Normalized images & tiled patches (gitignored)
-│   └── metadata/             # Splits, flake stats, benchmark JSONs, simulated logs & yield report
-├── notebooks/                # 01 EDA, 02 GMM vs U-Net (Kaggle GPU), 03 Yield Optimization
-├── src/graphene_pipeline/    # Reusable Python ML/CV package (zero OpenCV dependency)
-│   ├── models/               # Contrast-GMM baseline & PyTorch GrapheneUNet
-│   ├── preprocessing.py      # Flat-field correction & relative optical contrast
-│   ├── dataset.py            # Foreground-aware patch sampling & D4 augmentations
-│   ├── losses.py             # AMP-safe Multi-Class Focal + Soft Dice loss
-│   ├── metrics.py            # Streaming pixel confusion matrix & flake PR-AUC
-│   ├── analyze.py            # Flake geometry, cleanliness & Raman/AFM ranker
-│   └── optimize.py           # Chip yield aggregation, CV surrogate, SHAP & Optuna TPE
-├── scripts/                  # CLI scripts (download_data, train, evaluate, infer)
-├── outputs/                  # Checkpoints (gitignored), figures (01–10) & flake catalogs
-├── tests/                    # Unit & Streamlit AppTest suite (160 passing)
-├── Dockerfile                # Lightweight CPU container (port 7860, HF Spaces / AWS ready)
+│   ├── raw/                  # Raw optical microscopy images and masks (gitignored)
+│   ├── processed/            # Processed patches and caches (gitignored)
+│   └── metadata/             # Splits, flake stats, benchmark JSONs, simulated logs, yield report
+├── notebooks/                # 01 EDA, 02 GMM vs U-Net (Kaggle GPU), 03 yield optimization
+├── src/graphene_pipeline/    # Python package (no OpenCV dependency)
+│   ├── models/               # Contrast-GMM baseline and PyTorch GrapheneUNet
+│   ├── preprocessing.py      # Flat-field correction and relative optical contrast
+│   ├── dataset.py            # Flake-centered patch sampler and D4 augmentations
+│   ├── losses.py             # AMP-safe Multi-Class Focal and Soft Dice loss
+│   ├── metrics.py            # Streaming pixel confusion matrix and flake PR-AUC
+│   ├── analyze.py            # Flake geometry, cleanliness scoring, and Raman ranker
+│   └── optimize.py           # Chip yield aggregation, CV surrogate, SHAP, and Optuna TPE
+├── scripts/                  # CLI entry points (download_data, train, evaluate, infer)
+├── outputs/                  # Model checkpoints (gitignored), figures (01-10), flake catalogs
+├── tests/                    # Unit and Streamlit AppTest suite (160 tests)
+├── Dockerfile                # CPU container image (port 7860)
 └── .dockerignore
 ```
 
-## Quick Start
+## Setup and commands
 
 ```bash
 python -m venv .venv
@@ -131,26 +129,26 @@ python -m venv .venv
 pip install -r requirements.txt
 pip install -e .
 
-# 1. Download Zenodo 2DMatGMM graphene dataset (~539 MB)
+# 1. Download the Zenodo 2DMatGMM graphene dataset (~539 MB)
 python scripts/download_data.py
 
-# 2. Fit, tune, and evaluate the CPU Contrast-GMM baseline
+# 2. Fit and evaluate the CPU Contrast-GMM baseline
 python scripts/evaluate.py --config configs/default.yaml --model contrast_gmm --split test
 
-# 3. Train and evaluate PyTorch U-Net (recommended on GPU)
+# 3. Train and evaluate PyTorch U-Net (GPU recommended)
 python scripts/train.py --config configs/default.yaml --amp --cache-ram
 python scripts/evaluate.py --config configs/default.yaml --model unet --split test
 
-# 4. Characterize flakes and rank Top-K Raman/AFM candidates
+# 4. Run flake characterization and Top-K Raman/AFM ranking
 python scripts/infer.py --config configs/default.yaml --model contrast_gmm --split test --max-images 150 --verify-gt
 
-# 5. Launch the interactive Streamlit inspection & recipe optimizer demo
+# 5. Start the Streamlit web app
 streamlit run app/demo.py
 
-# 6. Run full unit & Streamlit AppTest test suite (160 tests)
+# 6. Run the full test suite (160 tests)
 pytest tests -v
 ```
 
-## Open Dataset Reference
+## Dataset
 
-- **2DMatGMM Graphene Microscopy Dataset (MIT License):** [Zenodo DOI 10.5281/zenodo.8042835](https://doi.org/10.5281/zenodo.8042835)
+All microscopy images and layer masks come from the open-source 2DMatGMM Graphene Microscopy Dataset (MIT License): [Zenodo DOI 10.5281/zenodo.8042835](https://doi.org/10.5281/zenodo.8042835).
