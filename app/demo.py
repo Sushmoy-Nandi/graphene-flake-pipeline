@@ -139,42 +139,68 @@ MODEL_CHECKPOINT_SPECS: dict[str, dict[str, str]] = {
     "contrast_gmm": {
         "filename": "contrast_gmm.joblib",
         "env_var": "GRAPHENE_GMM_URL",
-        "display_name": "Contrast-GMM (Fast CPU)",
-        "short_desc": "Physics RGB Optical Contrast + 2-Stage GMM (~0.2 s/frame on CPU)",
+        "display_name": "Contrast-GMM",
+        "short_desc": "Physics RGB contrast + 2-stage GMM (~0.2 s/frame on CPU)",
+        "tag": "CPU · 2-stage GMM",
     },
     "unet": {
         "filename": "unet_best.pt",
         "env_var": "GRAPHENE_UNET_URL",
-        "display_name": "PyTorch U-Net (Deep Learning)",
-        "short_desc": "4-Level Optical-Contrast U-Net (~6–9 s/frame on CPU, cached per image)",
+        "display_name": "PyTorch U-Net",
+        "short_desc": "4-level optical-contrast U-Net (~6–9 s/frame on CPU, cached)",
+        "tag": "CPU · 60-tile U-Net",
     },
 }
 
 _SAMPLE_CHIP_DESCRIPTIONS: dict[str, tuple[str, str]] = {
     "chip_01_blue_teal_1l.jpg": (
-        "Chip 01 — Blue-Teal SiO2 · Clean 1L Monolayer",
+        "Chip 01 · Teal · 1L",
         "blue_teal",
     ),
     "chip_02_blue_teal_multilayer.jpg": (
-        "Chip 02 — Blue-Teal SiO2 · Multi-Layer (1L–4L)",
+        "Chip 02 · Teal · 1L–4L",
         "blue_teal",
     ),
     "chip_03_violet_purple_1l.jpg": (
-        "Chip 03 — Violet-Purple SiO2 · Rank #1 1L Monolayer",
+        "Chip 03 · Violet · 1L",
         "violet_purple",
     ),
     "chip_04_violet_purple_multilayer.jpg": (
-        "Chip 04 — Violet-Purple SiO2 · Multi-Layer (1L–4L)",
+        "Chip 04 · Violet · 1L–4L",
         "violet_purple",
     ),
 }
 
+# Crisp 1-line sentence-case labels for cleanroom recipe UI controls and SHAP chart
+_PARAM_UI_LABELS: dict[str, str] = {
+    "tape_type": "Tape type",
+    "substrate_cleaning": "Substrate cleaning",
+    "bake_temp_c": "Bake temperature",
+    "bake_time_min": "Bake dwell time",
+    "peel_speed_mm_s": "Peel speed",
+    "contact_pressure_n": "Contact pressure",
+    "humidity_pct": "Humidity",
+}
+
 _SORT_OPTIONS: dict[str, str] = {
-    "raman_priority": "Raman Priority",
+    "raman_priority": "Raman priority",
     "area": "Area (µm²)",
     "cleanliness": "Cleanliness",
     "confidence": "Confidence",
 }
+
+# Dark Graphite Optical Bench ramp shared across Streamlit CSS and Matplotlib charts
+_DARK_BG_CARD: str = "#19191b"
+_DARK_BG_PLOT: str = "#19191b"
+_DARK_GRID: str = "#2d2d31"
+_DARK_SPINE: str = "#343439"
+_DARK_TEXT_PRIMARY: str = "#ededed"
+_DARK_TEXT_SECONDARY: str = "#a1a1a6"
+_DARK_TEXT_MUTED: str = "#85858b"
+_DARK_ACCENT: str = "#5ea8d8"
+_DARK_SEM_POS: str = "#4cc38a"
+_DARK_NEUTRAL_BAR: str = "#3a3a40"
+_DARK_NEUTRAL_BAR_HI: str = "#52525b"
 
 _MAX_CHECKPOINT_DOWNLOAD_BYTES: int = 512 * 1024 * 1024  # 512 MiB safety cap
 _DOWNLOAD_CHUNK_BYTES: int = 64 * 1024
@@ -764,17 +790,18 @@ def render_segmentation_overlay(
                     lbl_x,
                     lbl_y,
                     f"#{rank_num} {layer_tag} · {cand.area_um2:.0f} µm²",
-                    color="#FEF9C3",
+                    color="#ededed",
                     fontsize=8.2,
-                    fontweight="bold",
+                    fontweight="medium",
+                    fontfamily="monospace",
                     ha=ha,
                     va="bottom",
                     zorder=11,
                     bbox=dict(
-                        boxstyle="round,pad=0.22",
-                        facecolor=(0.06, 0.09, 0.16, 0.86),
-                        edgecolor="#FACC15",
-                        linewidth=0.9,
+                        boxstyle="round,pad=0.24",
+                        facecolor=(0.078, 0.078, 0.082, 0.88),
+                        edgecolor="#EAB308",
+                        linewidth=0.85,
                     ),
                 )
 
@@ -784,31 +811,33 @@ def render_segmentation_overlay(
         x0 = img_w * 0.03
         x1 = min(img_w * 0.45, x0 + bar_px)
         y_bar = img_h * 0.94
-        ax.plot([x0, x1], [y_bar, y_bar], color="#0F172A", linewidth=5.4, zorder=10)
-        ax.plot([x0, x1], [y_bar, y_bar], color="#FFFFFF", linewidth=2.6, zorder=11)
+        ax.plot([x0, x1], [y_bar, y_bar], color="#0f0f10", linewidth=5.2, zorder=10)
+        ax.plot([x0, x1], [y_bar, y_bar], color="#ededed", linewidth=2.4, zorder=11)
         ax.text(
             0.5 * (x0 + x1),
             y_bar - img_h * 0.018,
             f"{bar_um} µm",
-            color="#FFFFFF",
-            fontsize=8.6,
-            fontweight="bold",
+            color="#ededed",
+            fontsize=8.4,
+            fontweight="medium",
+            fontfamily="monospace",
             ha="center",
             va="bottom",
             zorder=12,
             bbox=dict(
-                boxstyle="round,pad=0.18",
-                facecolor=(0.06, 0.09, 0.16, 0.80),
-                edgecolor="none",
+                boxstyle="round,pad=0.2",
+                facecolor=(0.078, 0.078, 0.082, 0.84),
+                edgecolor=(0.93, 0.93, 0.93, 0.14),
+                linewidth=0.7,
             ),
         )
 
-        # Compact legend pill in top-left for visible present layers
+        # Compact legend in top-left for visible present layers
         if present_layers:
             handles = [
                 mpatches.Patch(
                     facecolor=LAYER_COLORS[cid],
-                    edgecolor="#0F172A",
+                    edgecolor=(0.08, 0.08, 0.08, 0.8),
                     label=LAYER_LONG_LABELS[cid],
                 )
                 for cid in present_layers
@@ -817,12 +846,12 @@ def render_segmentation_overlay(
                 handles=handles,
                 loc="upper left",
                 frameon=True,
-                facecolor=(0.06, 0.09, 0.16, 0.82),
-                edgecolor=(1.0, 1.0, 1.0, 0.25),
-                labelcolor="#F8FAFC",
+                facecolor=(0.078, 0.078, 0.082, 0.86),
+                edgecolor=(0.93, 0.93, 0.93, 0.14),
+                labelcolor="#ededed",
                 fontsize=8.2,
-                borderpad=0.45,
-                handlelength=1.1,
+                borderpad=0.5,
+                handlelength=1.0,
             )
             leg.set_zorder(12)
 
@@ -849,14 +878,15 @@ def render_contrast_heatmap(
     disp = arr[::step, ::step, :]
 
     fig, axes = plt.subplots(1, 3, figsize=(13.2, 3.6), dpi=130, constrained_layout=True)
-    fig.patch.set_facecolor("white")
+    fig.patch.set_facecolor(_DARK_BG_CARD)
     channel_specs = [
-        (0, r"$C_R = (I_{\mathrm{bg},R} - I_R) / I_{\mathrm{bg},R}$", "#DC2626"),
-        (1, r"$C_G = (I_{\mathrm{bg},G} - I_G) / I_{\mathrm{bg},G}$", "#059669"),
-        (2, r"$C_B = (I_{\mathrm{bg},B} - I_B) / I_{\mathrm{bg},B}$", "#2563EB"),
+        (0, r"Red channel  $C_R$"),
+        (1, r"Green channel  $C_G$"),
+        (2, r"Blue channel  $C_B$"),
     ]
     im_handle = None
-    for ax, (ch_idx, title, accent) in zip(axes, channel_specs):
+    for ax, (ch_idx, title) in zip(axes, channel_specs):
+        ax.set_facecolor(_DARK_BG_PLOT)
         ch_data = disp[:, :, ch_idx]
         im_handle = ax.imshow(
             ch_data,
@@ -865,19 +895,20 @@ def render_contrast_heatmap(
             vmax=float(vmax),
             interpolation="nearest",
         )
-        ax.set_title(title, fontsize=10.0, fontweight="bold", color="#0F172A", pad=6)
+        ax.set_title(title, fontsize=9.6, fontweight="medium", color=_DARK_TEXT_PRIMARY, pad=8)
         ax.set_xticks([])
         ax.set_yticks([])
         for spine in ax.spines.values():
-            spine.set_edgecolor(accent)
-            spine.set_linewidth(1.4)
+            spine.set_edgecolor(_DARK_SPINE)
+            spine.set_linewidth(0.8)
         p99 = float(np.percentile(ch_data, 99.0))
         med = float(np.median(ch_data))
         ax.set_xlabel(
             f"median {med:+.3f} · p99 {p99:+.3f}",
-            fontsize=8.5,
-            color="#334155",
-            labelpad=4,
+            fontsize=8.2,
+            fontfamily="monospace",
+            color=_DARK_TEXT_MUTED,
+            labelpad=6,
         )
 
     if im_handle is not None:
@@ -888,8 +919,10 @@ def render_contrast_heatmap(
             pad=0.02,
             shrink=0.88,
         )
-        cbar.set_label(r"Relative Optical Contrast $C_c$", fontsize=9.2, color="#0F172A")
-        cbar.ax.tick_params(labelsize=8.2)
+        cbar.set_label(r"Relative optical contrast $C_c$", fontsize=8.8, color=_DARK_TEXT_SECONDARY)
+        cbar.ax.tick_params(labelsize=8.0, colors=_DARK_TEXT_MUTED)
+        cbar.outline.set_edgecolor(_DARK_SPINE)
+        cbar.outline.set_linewidth(0.75)
     return fig
 
 
@@ -898,45 +931,46 @@ def render_shap_importance_figure(shap_summary: ShapSummary) -> plt.Figure:
     ranked = list(shap_summary.ranked_features)[::-1]
     vals = [float(shap_summary.mean_abs_shap[name]) for name in ranked]
     labels = [
-        EXFOLIATION_PARAM_SCHEMA[name]["label"] for name in ranked
+        _PARAM_UI_LABELS.get(name, EXFOLIATION_PARAM_SCHEMA[name]["label"])
+        for name in ranked
     ]
 
     fig, ax = plt.subplots(figsize=(7.2, 3.8), dpi=135, constrained_layout=True)
-    fig.patch.set_facecolor("white")
-    ax.set_facecolor("white")
+    fig.patch.set_facecolor(_DARK_BG_CARD)
+    ax.set_facecolor(_DARK_BG_PLOT)
     y_pos = np.arange(len(ranked))
+    # Single leading accent on top driver, quiet stepped neutrals below
     colors = [
-        "#2563EB" if idx >= len(ranked) - 3 else "#64748B"
+        _DARK_ACCENT if idx == len(ranked) - 1 else (
+            _DARK_NEUTRAL_BAR_HI if idx >= len(ranked) - 3 else _DARK_NEUTRAL_BAR
+        )
         for idx in range(len(ranked))
     ]
-    bars = ax.barh(y_pos, vals, color=colors, edgecolor="#0F172A", linewidth=0.55, height=0.66)
+    bars = ax.barh(y_pos, vals, color=colors, edgecolor="none", height=0.58)
     ax.set_yticks(y_pos)
-    ax.set_yticklabels(labels, fontsize=9.2, color="#0F172A")
-    ax.set_xlabel(r"Mean $|\mathrm{SHAP}|$ Impact on Chip Yield Score", fontsize=9.4, color="#0F172A")
-    ax.set_title(
-        "Grouped TreeExplainer SHAP Parameter Importance",
-        fontsize=10.5,
-        fontweight="bold",
-        color="#0F172A",
-        pad=8,
-    )
-    ax.grid(axis="x", linestyle="--", color="#CBD5E1", alpha=0.8)
+    ax.set_yticklabels(labels, fontsize=8.8, color=_DARK_TEXT_SECONDARY)
+    ax.set_xlabel(r"Mean $|\mathrm{SHAP}|$ impact on yield score", fontsize=8.8, color=_DARK_TEXT_MUTED)
+    ax.tick_params(axis="x", labelsize=8.0, colors=_DARK_TEXT_MUTED)
+    ax.tick_params(axis="y", length=0)
+    ax.grid(axis="x", linestyle="--", color=_DARK_GRID, linewidth=0.75)
     ax.set_axisbelow(True)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_color(_DARK_SPINE)
+    ax.spines["bottom"].set_color(_DARK_SPINE)
 
     max_v = max(vals) if vals else 0.05
-    ax.set_xlim(0.0, max(max_v * 1.24, 0.01))
-    for bar, val in zip(bars, vals):
+    ax.set_xlim(0.0, max(max_v * 1.26, 0.01))
+    for idx, (bar, val) in enumerate(zip(bars, vals)):
         ax.text(
-            val + max_v * 0.02,
+            val + max_v * 0.025,
             bar.get_y() + bar.get_height() / 2.0,
             f"{val:.4f}",
             va="center",
             ha="left",
-            fontsize=8.5,
-            fontweight="bold",
-            color="#1E293B",
+            fontsize=8.2,
+            fontfamily="monospace",
+            color=_DARK_TEXT_PRIMARY if idx == len(ranked) - 1 else _DARK_TEXT_SECONDARY,
         )
     return fig
 
@@ -949,13 +983,13 @@ def render_whatif_comparison_figure(
 ) -> plt.Figure:
     """Compare live What-If recipe yield (mean +- 1 sigma) against observed baselines."""
     fig, ax = plt.subplots(figsize=(6.8, 2.55), dpi=135, constrained_layout=True)
-    fig.patch.set_facecolor("white")
-    ax.set_facecolor("white")
+    fig.patch.set_facecolor(_DARK_BG_CARD)
+    ax.set_facecolor(_DARK_BG_PLOT)
 
-    labels = ["Observed Mean", "Best Observed Chip", "What-If Recipe"]
+    labels = ["Observed mean", "Best observed chip", "Current recipe"]
     values = [float(baseline_mean), float(baseline_best), float(pred_mean)]
     errors = [0.0, 0.0, float(pred_std)]
-    colors = ["#94A3B8", "#0EA5E9", "#10B981"]
+    colors = [_DARK_NEUTRAL_BAR, _DARK_NEUTRAL_BAR_HI, _DARK_ACCENT]
 
     y_pos = np.arange(len(labels))
     bars = ax.barh(
@@ -963,32 +997,35 @@ def render_whatif_comparison_figure(
         values,
         xerr=errors,
         color=colors,
-        edgecolor="#0F172A",
-        linewidth=0.6,
-        height=0.55,
-        capsize=4,
-        error_kw={"ecolor": "#0F172A", "elinewidth": 1.3},
+        edgecolor="none",
+        height=0.52,
+        capsize=3.5,
+        error_kw={"ecolor": _DARK_TEXT_PRIMARY, "elinewidth": 1.1, "capthick": 1.0},
     )
     ax.set_yticks(y_pos)
-    ax.set_yticklabels(labels, fontsize=9.2, color="#0F172A")
-    ax.set_xlim(0.0, 1.05)
-    ax.set_xlabel(r"Composite Monolayer Yield Score $\in [0, 1]$", fontsize=9.2, color="#0F172A")
-    ax.grid(axis="x", linestyle="--", color="#E2E8F0", alpha=0.9)
+    ax.set_yticklabels(labels, fontsize=8.8, color=_DARK_TEXT_SECONDARY)
+    ax.set_xlim(0.0, 1.18)
+    ax.set_xlabel(r"Composite monolayer yield score $\in [0, 1]$", fontsize=8.6, color=_DARK_TEXT_MUTED)
+    ax.tick_params(axis="x", labelsize=8.0, colors=_DARK_TEXT_MUTED)
+    ax.tick_params(axis="y", length=0)
+    ax.grid(axis="x", linestyle="--", color=_DARK_GRID, linewidth=0.75)
     ax.set_axisbelow(True)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_color(_DARK_SPINE)
+    ax.spines["bottom"].set_color(_DARK_SPINE)
 
-    for bar, val, err in zip(bars, values, errors):
+    for idx, (bar, val, err) in enumerate(zip(bars, values, errors)):
         lbl = f"{val:.3f} ± {err:.3f}" if err > 0.0 else f"{val:.3f}"
         ax.text(
-            min(0.98, val + err + 0.02),
+            min(1.02, val + err + 0.025),
             bar.get_y() + bar.get_height() / 2.0,
             lbl,
             va="center",
             ha="left",
-            fontsize=8.6,
-            fontweight="bold",
-            color="#0F172A",
+            fontsize=8.3,
+            fontfamily="monospace",
+            color=_DARK_TEXT_PRIMARY if idx == 2 else _DARK_TEXT_SECONDARY,
         )
     return fig
 
@@ -997,8 +1034,8 @@ def render_optuna_history_figure(opt_result: OptimizationResult) -> plt.Figure:
     """Plot Optuna TPE trial-by-trial predicted yield and running best convergence."""
     hist = opt_result.trial_history
     fig, ax = plt.subplots(figsize=(7.6, 3.6), dpi=135, constrained_layout=True)
-    fig.patch.set_facecolor("white")
-    ax.set_facecolor("white")
+    fig.patch.set_facecolor(_DARK_BG_CARD)
+    ax.set_facecolor(_DARK_BG_PLOT)
 
     trials = hist["trial_number"].to_numpy() + 1
     preds = hist["predicted_yield_mean"].to_numpy()
@@ -1007,52 +1044,55 @@ def render_optuna_history_figure(opt_result: OptimizationResult) -> plt.Figure:
     ax.scatter(
         trials,
         preds,
-        s=26,
-        color="#3B82F6",
-        alpha=0.55,
-        edgecolors="#1D4ED8",
-        linewidths=0.45,
-        label="TPE Trial Predicted Yield",
+        s=22,
+        color=_DARK_TEXT_MUTED,
+        alpha=0.52,
+        edgecolors="none",
+        label="TPE trial prediction",
         zorder=3,
     )
     ax.plot(
         trials,
         running,
-        color="#10B981",
-        linewidth=2.3,
-        label="Running Best Yield",
+        color=_DARK_ACCENT,
+        linewidth=2.0,
+        label="Running best yield",
         zorder=5,
     )
     ax.axhline(
         opt_result.baseline_mean_yield,
-        color="#64748B",
+        color=_DARK_TEXT_MUTED,
         linestyle="--",
-        linewidth=1.3,
-        label=f"Observed Mean ({opt_result.baseline_mean_yield:.3f})",
+        linewidth=1.1,
+        label=f"Observed mean ({opt_result.baseline_mean_yield:.3f})",
         zorder=2,
     )
     ax.axhline(
         opt_result.baseline_best_yield,
-        color="#F59E0B",
+        color=_DARK_SEM_POS,
         linestyle=":",
-        linewidth=1.6,
-        label=f"Best Observed ({opt_result.baseline_best_yield:.3f})",
+        linewidth=1.3,
+        label=f"Best observed ({opt_result.baseline_best_yield:.3f})",
         zorder=2,
     )
-    ax.set_xlabel("Optuna TPE Trial #", fontsize=9.4, color="#0F172A")
-    ax.set_ylabel("Predicted Chip Yield Score", fontsize=9.4, color="#0F172A")
-    ax.set_title(
-        f"Optuna TPE Convergence ({opt_result.n_trials} Trials)",
-        fontsize=10.5,
-        fontweight="bold",
-        color="#0F172A",
-        pad=8,
-    )
-    ax.grid(True, linestyle="--", color="#E2E8F0", alpha=0.9)
+    ax.set_xlabel("Optuna trial", fontsize=8.8, color=_DARK_TEXT_MUTED)
+    ax.set_ylabel("Predicted yield score", fontsize=8.8, color=_DARK_TEXT_MUTED)
+    ax.tick_params(labelsize=8.0, colors=_DARK_TEXT_MUTED)
+    ax.grid(True, linestyle="--", color=_DARK_GRID, linewidth=0.75)
     ax.set_axisbelow(True)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.legend(loc="lower right", fontsize=8.1, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+    ax.spines["left"].set_color(_DARK_SPINE)
+    ax.spines["bottom"].set_color(_DARK_SPINE)
+    leg = ax.legend(
+        loc="lower right",
+        fontsize=7.9,
+        frameon=True,
+        facecolor=_DARK_BG_CARD,
+        edgecolor=_DARK_SPINE,
+        labelcolor=_DARK_TEXT_SECONDARY,
+    )
+    leg.get_frame().set_linewidth(0.75)
     return fig
 
 
@@ -1193,85 +1233,468 @@ def _stretch_kwargs(widget_fn: Any) -> dict[str, Any]:
 
 
 def _inject_custom_css(st: Any) -> None:
-    """Inject subtle, theme-friendly scientific styling inspired by flakedemo."""
+    """Inject Dark Graphite Optical Bench design system on a strict 4px grid."""
     st.markdown(
         """
         <style>
-        .gf-hero {
-            padding: 1.05rem 1.35rem;
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+        :root {
+            --gf-bg-sidebar: #0f0f10;
+            --gf-bg-page: #141415;
+            --gf-bg-card: #19191b;
+            --gf-bg-raised: #232325;
+            --gf-border: rgba(237, 237, 237, 0.08);
+            --gf-border-strong: rgba(237, 237, 237, 0.14);
+            --gf-text-primary: #ededed;
+            --gf-text-secondary: #a1a1a6;
+            --gf-text-muted: #85858b;
+            --gf-accent: #5ea8d8;
+            --gf-sem-pos: #4cc38a;
+            --gf-sem-warn: #d4a03a;
+            --gf-sem-neg: #e5484d;
+            --gf-ease: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        html, body, [data-testid="stAppViewContainer"], .stApp {
+            background-color: var(--gf-bg-page);
+            color: var(--gf-text-primary);
+            font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Remove default Streamlit rainbow bar and deploy clutter; keep header control clean */
+        [data-testid="stDecoration"],
+        [data-testid="stAppDeployButton"] {
+            display: none !important;
+        }
+        header[data-testid="stHeader"] {
+            background: transparent;
+            height: 40px;
+        }
+
+        /* Real desktop app proportions on a strict 4px grid */
+        .block-container {
+            max-width: 1440px;
+            padding-top: 24px !important;
+            padding-bottom: 48px !important;
+            padding-left: 28px !important;
+            padding-right: 28px !important;
+        }
+
+        /* Quiet graphite sidebar */
+        section[data-testid="stSidebar"] {
+            background-color: var(--gf-bg-sidebar) !important;
+            border-right: 1px solid var(--gf-border);
+            min-width: 268px !important;
+            max-width: 280px !important;
+        }
+        section[data-testid="stSidebar"] > div:first-child {
+            padding-top: 20px;
+            padding-left: 16px;
+            padding-right: 16px;
+        }
+        section[data-testid="stSidebar"] h2,
+        section[data-testid="stSidebar"] h3 {
+            font-size: 13px !important;
+            font-weight: 500 !important;
+            color: var(--gf-text-muted) !important;
+            letter-spacing: 0.01em;
+            margin-top: 20px !important;
+            margin-bottom: 8px !important;
+        }
+        section[data-testid="stSidebar"] hr {
+            border-color: var(--gf-border) !important;
+            margin: 16px 0 !important;
+        }
+
+        /* Typography hierarchy: weight 400-500, sentence case, tabular figures */
+        h1, h2, h3, h4, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4 {
+            font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+            font-weight: 500 !important;
+            color: var(--gf-text-primary) !important;
+            letter-spacing: 0 !important;
+        }
+        h2, .stMarkdown h2 {
+            font-size: 20px !important;
+            line-height: 28px !important;
+            margin-bottom: 8px !important;
+        }
+        h3, .stMarkdown h3 {
+            font-size: 16px !important;
+            line-height: 24px !important;
+            margin-bottom: 8px !important;
+        }
+        h4, .stMarkdown h4 {
+            font-size: 14px !important;
+            line-height: 20px !important;
+            color: var(--gf-text-secondary) !important;
+            margin-bottom: 8px !important;
+        }
+        p, li, label, .stMarkdown p {
+            font-size: 14px;
+            line-height: 20px;
+            color: var(--gf-text-secondary);
+        }
+        [data-testid="stCaptionContainer"] p {
+            font-size: 12px !important;
+            line-height: 16px !important;
+            color: var(--gf-text-muted) !important;
+            letter-spacing: 0.01em;
+        }
+
+        /* Compact optical-bench header (no hue gradient, no pill stack) */
+        .gf-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            padding: 16px 20px;
+            margin-bottom: 16px;
+            background-color: var(--gf-bg-card);
+            border: 1px solid var(--gf-border);
             border-radius: 12px;
-            border: 1px solid rgba(148, 163, 184, 0.28);
-            background: linear-gradient(
-                135deg,
-                rgba(15, 23, 42, 0.06) 0%,
-                rgba(37, 99, 235, 0.08) 55%,
-                rgba(16, 185, 129, 0.07) 100%
-            );
-            margin-bottom: 0.9rem;
         }
-        .gf-hero-title {
-            font-size: 1.55rem;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            margin: 0 0 0.25rem 0;
-        }
-        .gf-hero-sub {
-            font-size: 0.92rem;
-            opacity: 0.85;
-            margin: 0 0 0.55rem 0;
-        }
-        .gf-stage-strip {
+        .gf-brand {
             display: flex;
-            flex-wrap: wrap;
-            gap: 0.4rem;
             align-items: center;
-            font-size: 0.78rem;
-            font-weight: 600;
+            gap: 12px;
         }
-        .gf-stage-pill {
-            padding: 0.18rem 0.62rem;
-            border-radius: 999px;
-            border: 1px solid rgba(37, 99, 235, 0.35);
-            background: rgba(37, 99, 235, 0.10);
+        .gf-mark {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background-color: var(--gf-bg-raised);
+            border: 1px solid var(--gf-border-strong);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
         }
-        .gf-badge-row {
+        .gf-title {
+            font-size: 18px;
+            font-weight: 500;
+            line-height: 24px;
+            color: var(--gf-text-primary);
+            margin: 0;
+        }
+        .gf-subtitle {
+            font-size: 13px;
+            font-weight: 400;
+            line-height: 18px;
+            color: var(--gf-text-muted);
+            margin: 2px 0 0 0;
+        }
+        .gf-telemetry {
             display: flex;
-            flex-wrap: wrap;
-            gap: 0.35rem;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+            font-family: "IBM Plex Mono", Consolas, monospace;
+            font-variant-numeric: tabular-nums;
+        }
+        .gf-telemetry-spec {
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--gf-text-secondary);
+            letter-spacing: 0.01em;
+        }
+        .gf-telemetry-stages {
+            font-size: 11px;
+            line-height: 16px;
+            color: var(--gf-text-muted);
+            letter-spacing: 0.01em;
+        }
+
+        /* Quiet hairline tabs (no emoji, restrained accent underline) */
+        [data-testid="stTabs"] [data-baseweb="tab-list"] {
+            gap: 8px;
+            border-bottom: 1px solid var(--gf-border);
+            margin-bottom: 20px;
+            padding-bottom: 0;
+        }
+        [data-testid="stTabs"] button[role="tab"] {
+            font-family: "IBM Plex Sans", sans-serif;
+            font-size: 14px;
+            font-weight: 400;
+            color: var(--gf-text-muted);
+            padding: 8px 12px 12px 12px;
+            border-radius: 8px 8px 0 0;
+            transition: color 140ms var(--gf-ease), background-color 140ms var(--gf-ease);
+        }
+        [data-testid="stTabs"] button[role="tab"]:hover {
+            color: var(--gf-text-primary);
+            background-color: rgba(237, 237, 237, 0.04);
+        }
+        [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+            color: var(--gf-text-primary);
+            font-weight: 500;
+        }
+        [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+            background-color: var(--gf-accent) !important;
+            height: 2px !important;
+        }
+
+        /* Crisp dark-graphite KPI stat cards with tabular figures and zero truncation */
+        [data-testid="stMetric"] {
+            background-color: var(--gf-bg-card);
+            border: 1px solid var(--gf-border);
+            border-radius: 12px;
+            padding: 16px;
+            min-height: 96px;
+        }
+        [data-testid="stMetricLabel"] p {
+            font-size: 12px !important;
+            font-weight: 400 !important;
+            line-height: 16px !important;
+            color: var(--gf-text-muted) !important;
+            letter-spacing: 0.01em;
+        }
+        [data-testid="stMetricValue"] {
+            font-size: 22px !important;
+            font-weight: 500 !important;
+            line-height: 28px !important;
+            color: var(--gf-text-primary) !important;
+            font-variant-numeric: tabular-nums;
+            margin-top: 4px;
+        }
+        [data-testid="stMetricDelta"] {
+            font-family: "IBM Plex Mono", Consolas, monospace;
+            font-size: 12px !important;
+            line-height: 16px !important;
+            font-variant-numeric: tabular-nums;
+            margin-top: 6px;
+            background: transparent !important;
+            padding: 0 !important;
+            border-radius: 0 !important;
+        }
+        [data-testid="stMetricDelta"] > div {
+            background: transparent !important;
+            padding: 0 !important;
+            gap: 0 !important;
+        }
+        [data-testid="stMetricDelta"] svg {
+            display: none !important;
+        }
+
+        /* Controls, buttons, inputs: nested 8px radius, hairline borders, quiet focus ring */
+        .stButton > button,
+        .stDownloadButton > button {
+            border-radius: 8px !important;
+            min-height: 36px;
+            padding: 8px 16px !important;
+            font-size: 13px !important;
+            font-weight: 500 !important;
+            border: 1px solid var(--gf-border-strong) !important;
+            background-color: var(--gf-bg-raised) !important;
+            color: var(--gf-text-primary) !important;
+            transition: background-color 140ms var(--gf-ease),
+                        border-color 140ms var(--gf-ease),
+                        color 140ms var(--gf-ease),
+                        transform 120ms var(--gf-ease) !important;
+        }
+        .stButton > button p,
+        .stDownloadButton > button p {
+            color: inherit !important;
+            font-weight: 500 !important;
+            font-size: 13px !important;
+        }
+        .stButton > button:hover,
+        .stDownloadButton > button:hover {
+            background-color: #2c2c30 !important;
+            border-color: rgba(237, 237, 237, 0.22) !important;
+        }
+        .stButton > button:active,
+        .stDownloadButton > button:active {
+            transform: scale(0.98);
+        }
+        .stButton > button[kind="primary"] {
+            background-color: var(--gf-text-primary) !important;
+            color: #0f0f10 !important;
+            border-color: var(--gf-text-primary) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+        }
+        .stButton > button[kind="primary"] p,
+        .stButton > button[kind="primary"] span {
+            color: #0f0f10 !important;
+        }
+        .stButton > button[kind="primary"]:hover {
+            background-color: #dcdce0 !important;
+            border-color: #dcdce0 !important;
+        }
+        button:focus-visible,
+        input:focus-visible,
+        [role="tab"]:focus-visible {
+            outline: 2px solid rgba(94, 168, 216, 0.55) !important;
+            outline-offset: 2px !important;
+        }
+
+        /* Quiet graphite multiselect tags & alert callouts (no loud blue blocks) */
+        [data-baseweb="tag"] {
+            background-color: var(--gf-bg-raised) !important;
+            color: var(--gf-text-primary) !important;
+            border: 1px solid var(--gf-border-strong) !important;
+            border-radius: 6px !important;
+            font-size: 12px !important;
+        }
+        [data-baseweb="tag"] span,
+        [data-baseweb="tag"] svg {
+            color: var(--gf-text-secondary) !important;
+            fill: var(--gf-text-secondary) !important;
+        }
+        [data-testid="stAlert"],
+        [data-testid="stAlert"] > div,
+        [data-testid="stAlertContainer"] {
+            background-color: var(--gf-bg-card) !important;
+            border: 1px solid var(--gf-border-strong) !important;
+            border-radius: 8px !important;
+            color: var(--gf-text-secondary) !important;
+        }
+        [data-testid="stAlert"] > div,
+        [data-testid="stAlert"] [data-testid="stAlertContainer"] {
+            border: none !important;
+        }
+        [data-testid="stAlert"] p {
+            color: var(--gf-text-secondary) !important;
+            font-size: 13px !important;
+            line-height: 20px !important;
+        }
+
+        /* Raised surfaces for selectboxes, uploader, bordered containers & dataframes */
+        [data-testid="stFileUploaderDropzone"] {
+            background-color: var(--gf-bg-card) !important;
+            border: 1px dashed var(--gf-border-strong) !important;
+            border-radius: 8px !important;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            background-color: var(--gf-bg-card);
+            border: 1px solid var(--gf-border) !important;
+            border-radius: 12px !important;
+        }
+        [data-testid="stImage"] img {
+            border-radius: 8px;
+        }
+        hr {
+            border-color: var(--gf-border) !important;
+            margin: 24px 0 !important;
+        }
+
+        /* Flake Gallery card anatomy (no pill soup, aligned mono metrics, 4px grid) */
+        .gf-card-head {
+            display: flex;
+            justify-content: space-between;
             align-items: center;
-            margin: 0.35rem 0 0.45rem 0;
+            gap: 8px;
+            margin: 12px 0 8px 0;
         }
-        .gf-layer-badge {
-            display: inline-block;
-            padding: 0.14rem 0.55rem;
-            border-radius: 999px;
-            font-size: 0.76rem;
-            font-weight: 700;
-            letter-spacing: 0.02em;
+        .gf-layer-id {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 20px;
+            color: var(--gf-text-primary);
         }
-        .gf-rank-badge {
-            display: inline-block;
-            padding: 0.14rem 0.50rem;
-            border-radius: 999px;
-            font-size: 0.74rem;
-            font-weight: 700;
-            background: #FEF08A;
-            color: #713F12;
-            border: 1px solid #CA8A04;
+        .gf-layer-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
         }
-        .gf-check-badge {
-            display: inline-block;
-            padding: 0.14rem 0.52rem;
-            border-radius: 6px;
-            font-size: 0.73rem;
-            font-weight: 600;
-            border: 1px solid rgba(100, 116, 139, 0.38);
-            background: rgba(100, 116, 139, 0.12);
+        .gf-card-tags {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
         }
-        .gf-card-meta {
-            font-size: 0.81rem;
-            line-height: 1.42;
-            margin-bottom: 0.35rem;
+        .gf-keycap {
+            font-family: "IBM Plex Mono", Consolas, monospace;
+            font-size: 11px;
+            font-weight: 500;
+            line-height: 16px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background-color: var(--gf-bg-raised);
+            color: var(--gf-text-primary);
+            border: 1px solid var(--gf-border-strong);
+            font-variant-numeric: tabular-nums;
+        }
+        .gf-check-tag {
+            font-family: "IBM Plex Mono", Consolas, monospace;
+            font-size: 11px;
+            font-weight: 400;
+            line-height: 16px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background-color: rgba(237, 237, 237, 0.04);
+            color: var(--gf-text-muted);
+            border: 1px solid var(--gf-border);
+        }
+        .gf-spec-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px 12px;
+            margin: 8px 0 12px 0;
+            padding-top: 8px;
+            border-top: 1px solid var(--gf-border);
+        }
+        .gf-spec-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+            font-size: 12px;
+            line-height: 18px;
+        }
+        .gf-spec-k {
+            color: var(--gf-text-muted);
+        }
+        .gf-spec-v {
+            font-family: "IBM Plex Mono", Consolas, monospace;
+            font-variant-numeric: tabular-nums;
+            color: var(--gf-text-primary);
+        }
+        .gf-clean-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            line-height: 16px;
+            margin-bottom: 4px;
+        }
+        .gf-clean-track {
+            width: 100%;
+            height: 4px;
+            border-radius: 4px;
+            background-color: var(--gf-bg-raised);
+            overflow: hidden;
+        }
+        .gf-clean-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: opacity 140ms var(--gf-ease);
+        }
+
+        /* Compact sidebar section label spacing */
+        .gf-sidebar-brand {
+            font-family: "IBM Plex Mono", Consolas, monospace;
+            font-size: 11px;
+            line-height: 16px;
+            color: var(--gf-text-muted);
+            padding-bottom: 12px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid var(--gf-border);
+        }
+
+        @media (max-width: 768px) {
+            .block-container {
+                padding-left: 16px !important;
+                padding-right: 16px !important;
+            }
+            .gf-telemetry {
+                align-items: flex-start;
+            }
         }
         </style>
         """,
@@ -1280,21 +1703,28 @@ def _inject_custom_css(st: Any) -> None:
 
 
 def _render_hero_banner(st: Any) -> None:
-    """Render top scientific workflow header."""
+    """Render compact optical-bench header with flat geometric mark and telemetry spec."""
     st.markdown(
         """
-        <div class="gf-hero">
-          <div class="gf-hero-title">Graphene Flake Optical Inspector &amp; Cleanroom Yield Optimizer</div>
-          <div class="gf-hero-sub">
-            Automated SiO<sub>2</sub>/Si optical microscopy flake segmentation (1L–4L),
-            Raman/AFM candidate prioritization, and cleanroom exfoliation recipe optimization.
+        <div class="gf-header">
+          <div class="gf-brand">
+            <div class="gf-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <polygon points="9,1.75 15.25,5.35 15.25,12.65 9,16.25 2.75,12.65 2.75,5.35"
+                         stroke="#a1a1a6" stroke-width="1.4" stroke-linejoin="round"/>
+                <circle cx="9" cy="9" r="2.2" stroke="#5ea8d8" stroke-width="1.4"/>
+              </svg>
+            </div>
+            <div>
+              <div class="gf-title">Graphene flake inspector</div>
+              <div class="gf-subtitle">
+                SiO<sub>2</sub>/Si microscopy segmentation, Raman candidate ranking, and exfoliation yield analysis
+              </div>
+            </div>
           </div>
-          <div class="gf-stage-strip">
-            <span class="gf-stage-pill">1. Exfoliate</span><span>→</span>
-            <span class="gf-stage-pill">2. Image</span><span>→</span>
-            <span class="gf-stage-pill">3. Detect (GMM / U-Net)</span><span>→</span>
-            <span class="gf-stage-pill">4. Analyse (Raman/AFM)</span><span>→</span>
-            <span class="gf-stage-pill">5. Improve (SHAP + Optuna)</span>
+          <div class="gf-telemetry">
+            <div class="gf-telemetry-spec">20x objective · 0.387 µm/px · SiO<sub>2</sub>/Si</div>
+            <div class="gf-telemetry-stages">Exfoliate · Image · Detect · Analyse · Improve</div>
           </div>
         </div>
         """,
@@ -1506,10 +1936,14 @@ def _render_tab1_inspector(
     sample_chips = load_sample_chips()
 
     # Sidebar controls scoped cleanly to the Live Flake Inspector
-    st.sidebar.header("Flake Inspector Controls")
+    st.sidebar.markdown(
+        '<div class="gf-sidebar-brand">Optical stage · 20x bright-field</div>',
+        unsafe_allow_html=True,
+    )
+    st.sidebar.subheader("Input frame")
     source_mode = st.sidebar.radio(
-        "Microscopy Image Source",
-        options=["Bundled Sample Chips", "Upload Microscopy Image"],
+        "Image source",
+        options=["Sample chips", "Upload frame"],
         index=0,
         key="tab1_source_mode",
     )
@@ -1518,14 +1952,14 @@ def _render_tab1_inspector(
     image_id: str = "uploaded_chip"
     selected_chip_info: dict[str, Any] | None = None
 
-    if source_mode == "Bundled Sample Chips":
+    if source_mode == "Sample chips":
         if not sample_chips:
-            st.error("No bundled sample chips found in `app/sample_chips/`.")
+            st.error("No bundled sample chips found in `app/sample_chips/`")
             return
         chip_labels = [c["label"] for c in sample_chips]
         default_chip_idx = 2 if len(chip_labels) >= 3 else 0
         chosen_label = st.sidebar.selectbox(
-            "Select Held-Out Zenodo Chip",
+            "Held-out Zenodo chip",
             options=chip_labels,
             index=default_chip_idx,
             key="tab1_chip_select",
@@ -1535,45 +1969,47 @@ def _render_tab1_inspector(
         image_id = str(selected_chip_info["id"])
     else:
         uploaded = st.sidebar.file_uploader(
-            "Upload Optical Microscopy Frame",
+            "Microscopy image",
             type=["jpg", "jpeg", "png", "tif", "tiff", "bmp"],
             key="tab1_file_upload",
-            help="20x bright-field SiO2/Si graphene microscopy image (RGB).",
+            help="20x bright-field SiO2/Si graphene microscopy frame (RGB)",
         )
         if uploaded is None:
             st.info(
-                "Upload a `.jpg`, `.png`, or `.tif` optical microscopy image in the "
-                "sidebar, or switch to **Bundled Sample Chips** for instant inspection."
+                "Upload a `.jpg`, `.png`, or `.tif` optical microscopy frame in the "
+                "sidebar, or switch to Sample chips for instant inspection."
             )
             return
         image_bytes = uploaded.getvalue()
         image_id = sanitize_image_id(uploaded.name)
 
+    st.sidebar.subheader("Detection model")
     model_keys = ["contrast_gmm", "unet"]
     model_key = st.sidebar.radio(
-        "Detection Model",
+        "Model",
         options=model_keys,
         format_func=lambda k: MODEL_CHECKPOINT_SPECS[k]["display_name"],
         index=0,
         key="tab1_model_key",
+        label_visibility="collapsed",
         help=(
             "Contrast-GMM runs in ~0.2 s on CPU. PyTorch U-Net takes ~6–9 s on CPU "
-            "per new image and is cached for instant re-filtering."
+            "per new frame and is cached for fast re-filtering."
         ),
     )
     st.sidebar.caption(MODEL_CHECKPOINT_SPECS[model_key]["short_desc"])
 
     st.sidebar.divider()
-    st.sidebar.subheader("Flake & Raman Filters")
+    st.sidebar.subheader("Flake filters")
     target_layers = st.sidebar.multiselect(
-        "Target Layers",
+        "Target layers",
         options=[1, 2, 3, 4],
         default=[1, 2, 3, 4],
         format_func=lambda c: LAYER_LONG_LABELS[c],
         key="tab1_target_layers",
     )
     min_area_um2 = st.sidebar.slider(
-        "Minimum Area (µm²)",
+        "Minimum area (µm²)",
         min_value=0.0,
         max_value=500.0,
         value=float(analysis_cfg.min_flake_area_um2),
@@ -1581,7 +2017,7 @@ def _render_tab1_inspector(
         key="tab1_min_area",
     )
     min_confidence = st.sidebar.slider(
-        "Minimum Confidence",
+        "Minimum confidence",
         min_value=0.0,
         max_value=1.0,
         value=float(analysis_cfg.min_confidence),
@@ -1589,7 +2025,7 @@ def _render_tab1_inspector(
         key="tab1_min_conf",
     )
     min_cleanliness = st.sidebar.slider(
-        "Minimum Cleanliness",
+        "Minimum cleanliness",
         min_value=0.0,
         max_value=1.0,
         value=0.60,
@@ -1597,12 +2033,12 @@ def _render_tab1_inspector(
         key="tab1_min_clean",
     )
     exclude_border = st.sidebar.checkbox(
-        "Exclude Border-Clipped Flakes",
+        "Exclude border-clipped flakes",
         value=bool(analysis_cfg.exclude_border_flakes),
         key="tab1_exclude_border",
     )
     top_k = st.sidebar.slider(
-        "Top-K Raman/AFM Shortlist",
+        "Raman shortlist size",
         min_value=1,
         max_value=15,
         value=5,
@@ -1610,7 +2046,7 @@ def _render_tab1_inspector(
         key="tab1_top_k",
     )
     overlay_alpha = st.sidebar.slider(
-        "Overlay Mask Opacity",
+        "Mask opacity",
         min_value=0.0,
         max_value=0.80,
         value=0.35,
@@ -1687,20 +2123,11 @@ def _render_tab1_inspector(
         if c.rank is not None
     }
 
-    # Top KPI Strip
+    # Top KPI Strip (non-truncated, tabular figures, quiet reference deltas)
     regime_label = (
-        "Blue-Teal SiO₂" if substrate_regime == "blue_teal" else "Violet-Purple SiO₂"
+        "Blue-Teal" if substrate_regime == "blue_teal" else "Violet-Purple"
     )
     n_1l_total = sum(1 for f in all_flakes if f.class_id == 1)
-    k1, k2, k3, k4, k5 = st.columns(5)
-    k1.metric(
-        "Substrate Regime",
-        regime_label,
-        help=f"Estimated bare SiO2 median RGB = ({bg_rgb[0]:.0f}, {bg_rgb[1]:.0f}, {bg_rgb[2]:.0f})",
-    )
-    k2.metric("Total Detected Flakes", f"{len(all_flakes)}", delta=f"{n_1l_total} monolayer (1L)")
-
-    # Sort choice placed above gallery, computed before KPI so count is exact
     filtered_default = filter_and_sort_flakes(
         all_flakes,
         target_layers=target_layers,
@@ -1710,23 +2137,57 @@ def _render_tab1_inspector(
         exclude_border=exclude_border,
         sort_by="raman_priority",
     )
-    k3.metric("Matching Filtered Flakes", f"{len(filtered_default)}")
-    k4.metric("Top-K Raman Candidates", f"{len(top_k_candidates)} / {top_k}")
-    k5.metric("Inference Latency", f"{latency_ms:.0f} ms")
+    active_layers_str = (
+        ", ".join(LAYER_SHORT_LABELS[c] for c in sorted(target_layers))
+        if target_layers
+        else "none"
+    )
+    k1, k2, k3, k4, k5 = st.columns(5)
+    k1.metric(
+        "Substrate",
+        regime_label,
+        delta=f"RGB {bg_rgb[0]:.0f}, {bg_rgb[1]:.0f}, {bg_rgb[2]:.0f}",
+        delta_color="off",
+        help="Estimated bare SiO2/Si substrate median RGB",
+    )
+    k2.metric(
+        "Detected flakes",
+        f"{len(all_flakes)}",
+        delta=f"{n_1l_total} monolayer (1L)",
+        delta_color="off",
+    )
+    k3.metric(
+        "Matching filter",
+        f"{len(filtered_default)}",
+        delta=f"of {len(all_flakes)} detected",
+        delta_color="off",
+    )
+    k4.metric(
+        "Raman shortlist",
+        f"{len(top_k_candidates)} / {top_k}",
+        delta=f"layers {active_layers_str}",
+        delta_color="off",
+    )
+    k5.metric(
+        "Latency",
+        f"{latency_ms:.0f} ms",
+        delta=MODEL_CHECKPOINT_SPECS[model_key]["tag"],
+        delta_color="off",
+    )
 
     # Interactive Full-Frame Inspection View
     view_mode = st.radio(
-        "Inspection View",
+        "Inspection view",
         options=[
-            "Segmentation Overlay + Raman Crosshairs",
-            "Side-by-Side Original vs Overlay",
-            "Relative Optical Contrast Map (C_R, C_G, C_B)",
+            "Segmentation overlay",
+            "Side-by-side comparison",
+            "Relative optical contrast",
         ],
         horizontal=True,
         key="tab1_view_mode",
     )
 
-    if view_mode == "Segmentation Overlay + Raman Crosshairs":
+    if view_mode == "Segmentation overlay":
         overlay_rgb = render_segmentation_overlay(
             img_rgb,
             pred_mask,
@@ -1742,11 +2203,11 @@ def _render_tab1_inspector(
             overlay_rgb,
             caption=(
                 f"{image_id} · {MODEL_CHECKPOINT_SPECS[model_key]['display_name']} · "
-                f"Background RGB ({bg_rgb[0]:.0f}, {bg_rgb[1]:.0f}, {bg_rgb[2]:.0f})"
+                f"Bare SiO2 RGB ({bg_rgb[0]:.0f}, {bg_rgb[1]:.0f}, {bg_rgb[2]:.0f})"
             ),
             **_stretch_kwargs(st.image),
         )
-    elif view_mode == "Side-by-Side Original vs Overlay":
+    elif view_mode == "Side-by-side comparison":
         overlay_rgb = render_segmentation_overlay(
             img_rgb,
             pred_mask,
@@ -1760,9 +2221,9 @@ def _render_tab1_inspector(
         )
         col_orig, col_ov = st.columns(2)
         with col_orig:
-            st.image(img_rgb, caption=f"Original Bright-Field ({image_id})", **_stretch_kwargs(st.image))
+            st.image(img_rgb, caption=f"Original bright-field · {image_id}", **_stretch_kwargs(st.image))
         with col_ov:
-            st.image(overlay_rgb, caption="Segmentation Overlay + Top-K Crosshairs", **_stretch_kwargs(st.image))
+            st.image(overlay_rgb, caption="Segmentation overlay with Top-K reticles", **_stretch_kwargs(st.image))
     else:
         fig_contrast = render_contrast_heatmap(contrast_hwc)
         try:
@@ -1770,18 +2231,17 @@ def _render_tab1_inspector(
         finally:
             plt.close(fig_contrast)
 
-    # flakedemo-style Filterable & Sortable Flake Gallery
+    # Filterable & Sortable Flake Gallery
     st.divider()
     gal_head_l, gal_head_r = st.columns([3, 1.4])
     with gal_head_l:
-        st.subheader("Flake Gallery")
+        st.subheader("Flake gallery")
         st.caption(
-            "Cropped flake thumbnails centered on each detected crystal with layer contour "
-            "and Raman laser reticle. Adjust sidebar sliders to filter in real time."
+            "Centered crystal crops with predicted layer contour and Raman laser reticle"
         )
     with gal_head_r:
         sort_by = st.selectbox(
-            "Sort Gallery By",
+            "Sort by",
             options=list(_SORT_OPTIONS.keys()),
             format_func=lambda k: _SORT_OPTIONS[k],
             index=0,
@@ -1800,8 +2260,8 @@ def _render_tab1_inspector(
 
     if not gallery_flakes:
         st.info(
-            "No flakes match the current sidebar filters. Try lowering **Minimum Area**, "
-            "**Minimum Cleanliness**, or enabling additional **Target Layers**."
+            "No flakes match the active filters. Lower Minimum area or Minimum "
+            "cleanliness, or include more Target layers in the sidebar."
         )
     else:
         max_cards = 24
@@ -1809,7 +2269,7 @@ def _render_tab1_inspector(
         if len(gallery_flakes) > max_cards:
             st.caption(
                 f"Showing top {max_cards} of {len(gallery_flakes)} matching flakes "
-                "(all matching flakes are included in the table & CSV export below)."
+                "(all matching flakes are exported in the table and CSV below)"
             )
 
         n_cols = 3
@@ -1828,48 +2288,66 @@ def _render_tab1_inspector(
                         )
                         st.image(thumb, **_stretch_kwargs(st.image))
 
-                        layer_bg = LAYER_COLORS.get(flake.class_id, "#E63946")
-                        layer_fg = LAYER_BADGE_TEXT_COLORS.get(flake.class_id, "#FFFFFF")
+                        layer_dot = LAYER_COLORS.get(flake.class_id, "#E63946")
                         layer_tag = html.escape(
                             LAYER_LONG_LABELS.get(flake.class_id, f"{flake.class_id}L")
                         )
                         rank_num = rank_by_flake_id.get(flake.flake_id)
                         rank_html = (
-                            f'<span class="gf-rank-badge">Top #{rank_num}</span>'
+                            f'<span class="gf-keycap">#{rank_num}</span>'
                             if rank_num is not None
                             else ""
                         )
+                        short_check = (
+                            "Raman"
+                            if "2D/G" in flake.recommended_check
+                            else flake.recommended_check
+                        )
                         check_html = (
-                            f'<span class="gf-check-badge">'
-                            f'{html.escape(flake.recommended_check)}</span>'
+                            f'<span class="gf-check-tag">{html.escape(short_check)}</span>'
+                        )
+                        clean_val = float(np.clip(flake.cleanliness_score, 0.0, 1.0))
+                        clean_pct = clean_val * 100.0
+                        clean_color = (
+                            "#4cc38a"
+                            if clean_val >= 0.70
+                            else ("#d4a03a" if clean_val >= 0.50 else "#e5484d")
                         )
                         st.markdown(
-                            f'<div class="gf-badge-row">'
-                            f'<span class="gf-layer-badge" '
-                            f'style="background:{layer_bg};color:{layer_fg};">{layer_tag}</span>'
-                            f"{rank_html}{check_html}"
+                            f'<div class="gf-card-head">'
+                            f'<span class="gf-layer-id">'
+                            f'<span class="gf-layer-dot" style="background:{layer_dot};"></span>'
+                            f"{layer_tag}"
+                            f"</span>"
+                            f'<span class="gf-card-tags">{rank_html}{check_html}</span>'
+                            f"</div>"
+                            f'<div class="gf-spec-grid">'
+                            f'<div class="gf-spec-item"><span class="gf-spec-k">Area</span>'
+                            f'<span class="gf-spec-v">{flake.area_um2:.1f} µm²</span></div>'
+                            f'<div class="gf-spec-item"><span class="gf-spec-k">Priority</span>'
+                            f'<span class="gf-spec-v">{flake.raman_priority_score:.3f}</span></div>'
+                            f'<div class="gf-spec-item"><span class="gf-spec-k">Axes</span>'
+                            f'<span class="gf-spec-v">{flake.major_axis_um:.0f}×{flake.minor_axis_um:.0f} µm</span></div>'
+                            f'<div class="gf-spec-item"><span class="gf-spec-k">Conf</span>'
+                            f'<span class="gf-spec-v">{flake.confidence:.2f}</span></div>'
+                            f'<div class="gf-spec-item"><span class="gf-spec-k">Solidity</span>'
+                            f'<span class="gf-spec-v">{flake.solidity:.2f}</span></div>'
+                            f'<div class="gf-spec-item"><span class="gf-spec-k">Stage XY</span>'
+                            f'<span class="gf-spec-v">{flake.centroid_x_px:.0f}, {flake.centroid_y_px:.0f}</span></div>'
+                            f"</div>"
+                            f'<div class="gf-clean-row">'
+                            f'<span class="gf-spec-k">Cleanliness</span>'
+                            f'<span class="gf-spec-v">{clean_val:.2f}</span>'
+                            f"</div>"
+                            f'<div class="gf-clean-track">'
+                            f'<div class="gf-clean-fill" style="width:{clean_pct:.1f}%;background:{clean_color};"></div>'
                             f"</div>",
                             unsafe_allow_html=True,
-                        )
-                        st.markdown(
-                            f'<div class="gf-card-meta">'
-                            f"<b>Area:</b> {flake.area_um2:.1f} µm² "
-                            f"({flake.major_axis_um:.1f} × {flake.minor_axis_um:.1f} µm)<br/>"
-                            f"<b>Priority:</b> {flake.raman_priority_score:.3f} · "
-                            f"<b>Conf:</b> {flake.confidence:.2f} · "
-                            f"<b>Solidity:</b> {flake.solidity:.2f}<br/>"
-                            f"<b>Centroid:</b> ({flake.centroid_x_px:.0f}, {flake.centroid_y_px:.0f}) px"
-                            f"</div>",
-                            unsafe_allow_html=True,
-                        )
-                        st.progress(
-                            float(np.clip(flake.cleanliness_score, 0.0, 1.0)),
-                            text=f"Cleanliness {flake.cleanliness_score:.2f}",
                         )
 
     # Full Flake Table & Exports
     st.divider()
-    st.subheader("Characterized Flake Catalog & Exports")
+    st.subheader("Flake catalog and exports")
     catalog_df = flakes_to_dataframe(gallery_flakes)
     if not catalog_df.empty:
         summary_cols = [
@@ -1891,7 +2369,7 @@ def _render_tab1_inspector(
             **_stretch_kwargs(st.dataframe),
         )
     else:
-        st.caption("No matching flakes to display in table.")
+        st.caption("No matching flakes to display")
 
     dl_col1, dl_col2 = st.columns(2)
     csv_bytes = catalog_df.to_csv(index=False).encode("utf-8")
@@ -1910,7 +2388,7 @@ def _render_tab1_inspector(
     )
     with dl_col1:
         st.download_button(
-            label="Download Filtered Flake Catalog (CSV)",
+            label="Export flake catalog (CSV)",
             data=csv_bytes,
             file_name=f"{image_id}_{model_key}_flakes.csv",
             mime="text/csv",
@@ -1919,7 +2397,7 @@ def _render_tab1_inspector(
         )
     with dl_col2:
         st.download_button(
-            label="Download Top-K Raman Shortlist (JSON)",
+            label="Export Raman shortlist (JSON)",
             data=shortlist_json.encode("utf-8"),
             file_name=f"{image_id}_{model_key}_top{top_k}_raman.json",
             mime="application/json",
@@ -1936,7 +2414,7 @@ def _render_tab2_optimizer(
     loaders: dict[str, Any],
 ) -> None:
     """Render Tab 2: Exfoliation Yield & Recipe Optimizer ('Improve' stage)."""
-    st.subheader("Exfoliation Parameter-to-Yield Optimizer (\"Improve\" Stage)")
+    st.subheader("Exfoliation parameter-to-yield optimizer")
 
     sim_csv_path = DEFAULT_METADATA_DIR / "simulated_exfoliation_logs.csv"
     csv_mtime_ns = int(sim_csv_path.stat().st_mtime_ns) if sim_csv_path.is_file() else 0
@@ -1945,19 +2423,19 @@ def _render_tab2_optimizer(
     up_col, tmpl_col = st.columns([2.4, 1.0])
     with up_col:
         uploaded_csv = st.file_uploader(
-            "Upload Real Cleanroom Exfoliation Log (CSV, optional)",
+            "Upload cleanroom exfoliation log (CSV, optional)",
             type=["csv"],
             key="tab2_cleanroom_csv",
             help=(
-                "Drop-in schema: requires chip_id, all 7 cleanroom parameters "
+                "Requires chip_id, all 7 cleanroom parameters "
                 "(tape_type, substrate_cleaning, bake_temp_c, bake_time_min, "
-                "peel_speed_mm_s, contact_pressure_n, humidity_pct), and yield_score."
+                "peel_speed_mm_s, contact_pressure_n, humidity_pct), and yield_score"
             ),
         )
     with tmpl_col:
         st.write("")
         st.download_button(
-            label="Download Schema / Active CSV",
+            label="Download CSV template",
             data=default_df.to_csv(index=False).encode("utf-8"),
             file_name="cleanroom_exfoliation_log_template.csv",
             mime="text/csv",
@@ -1976,14 +2454,14 @@ def _render_tab2_optimizer(
             active_df = validate_exfoliation_log_df(raw_uploaded)
             if len(active_df) < 4:
                 raise ValueError(
-                    f"Uploaded CSV has only {len(active_df)} chip(s); please supply at "
+                    f"Uploaded CSV has only {len(active_df)} chip(s); supply at "
                     "least 4 chips for cross-validated surrogate fitting."
                 )
             using_uploaded = True
         except Exception as exc:
             st.error(
-                f"**Uploaded CSV validation failed:** {exc}\n\n"
-                "Falling back to the default empirically calibrated dataset."
+                f"Uploaded CSV validation failed: {exc}. "
+                "Reverting to the default calibrated dataset."
             )
             active_df = default_df
 
@@ -1998,34 +2476,32 @@ def _render_tab2_optimizer(
     # Prominent scientific honesty notice whenever simulated data is active
     if surrogate.is_simulated_data:
         st.info(
-            "**Scientific Transparency Notice (Simulated Cleanroom Logs):** "
-            "The open-source Zenodo 2DMatGMM dataset (`10.5281/zenodo.8042835`) provides "
-            "optical microscopy frames and thickness masks (`1L`–`4L`), **not** cleanroom "
-            "exfoliation recipe logs. The default dataset shown here consists of "
-            f"**{surrogate.n_samples} simulated cleanroom chips** (`is_simulated=True`) "
-            "grounded in mechanical exfoliation physics (Huang et al., *ACS Nano* 2015) "
-            "and calibrated against empirical Zenodo 1L monolayer distributions. Upload a "
-            "real cleanroom CSV above to run the exact same surrogate, SHAP, and Optuna "
-            "pipeline on experimental lab logs."
+            "Simulated cleanroom logs active (`is_simulated=True`). "
+            "The Zenodo 2DMatGMM dataset (`10.5281/zenodo.8042835`) provides optical microscopy "
+            "frames and layer masks rather than cleanroom recipe logs. The default "
+            f"{surrogate.n_samples}-chip log models mechanical exfoliation physics "
+            "(Huang et al., ACS Nano 2015) calibrated to empirical Zenodo 1L distributions. "
+            "Upload a cleanroom CSV above to run the identical surrogate, SHAP, and Optuna "
+            "workflow on experimental lab logs."
         )
     elif using_uploaded:
         st.success(
-            f"Loaded validated user cleanroom dataset (**{surrogate.n_samples} chips**, "
-            f"sources: `{', '.join(surrogate.data_sources)}`)."
+            f"Loaded validated cleanroom dataset ({surrogate.n_samples} chips; "
+            f"sources: {', '.join(surrogate.data_sources)})."
         )
 
     # Surrogate KPI strip
     m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("Chips Logged", f"{surrogate.n_samples}")
-    m2.metric(f"{surrogate.config.cv_folds}-Fold CV R²", f"{surrogate.cv_r2:.3f}")
-    m3.metric(f"{surrogate.config.cv_folds}-Fold CV MAE", f"{surrogate.cv_mae:.3f}")
-    m4.metric("Observed Mean Yield", f"{surrogate.baseline_mean_yield:.3f}")
-    m5.metric("Best Observed Yield", f"{surrogate.baseline_best_yield:.3f}")
+    m1.metric("Chips logged", f"{surrogate.n_samples}", delta="simulated" if surrogate.is_simulated_data else "experimental", delta_color="off")
+    m2.metric(f"{surrogate.config.cv_folds}-fold CV R²", f"{surrogate.cv_r2:.3f}", delta="out-of-fold", delta_color="off")
+    m3.metric(f"{surrogate.config.cv_folds}-fold CV MAE", f"{surrogate.cv_mae:.3f}", delta=f"RMSE {surrogate.cv_rmse:.3f}", delta_color="off")
+    m4.metric("Observed mean yield", f"{surrogate.baseline_mean_yield:.3f}", delta=f"SD {surrogate.baseline_std_yield:.3f}", delta_color="off")
+    m5.metric("Best observed yield", f"{surrogate.baseline_best_yield:.3f}", delta="single chip max", delta_color="off")
 
     st.divider()
 
-    # Interactive 7-Parameter "What-If" Recipe Simulator
-    st.markdown("### Interactive 7-Parameter \"What-If\" Cleanroom Recipe Simulator")
+    # Interactive 7-Parameter What-If Recipe Simulator
+    st.markdown("### Cleanroom recipe simulator")
     c_left, c_right = st.columns([1.25, 1.0], gap="large")
 
     with c_left:
@@ -2033,7 +2509,7 @@ def _render_tab2_optimizer(
         with r1a:
             tape_spec = EXFOLIATION_PARAM_SCHEMA["tape_type"]
             tape_type = st.selectbox(
-                tape_spec["label"],
+                _PARAM_UI_LABELS["tape_type"],
                 options=list(tape_spec["choices"]),
                 index=list(tape_spec["choices"]).index(tape_spec["default"]),
                 key="tab2_tape_type",
@@ -2042,7 +2518,7 @@ def _render_tab2_optimizer(
         with r1b:
             clean_spec = EXFOLIATION_PARAM_SCHEMA["substrate_cleaning"]
             substrate_cleaning = st.selectbox(
-                clean_spec["label"],
+                _PARAM_UI_LABELS["substrate_cleaning"],
                 options=list(clean_spec["choices"]),
                 index=list(clean_spec["choices"]).index(clean_spec["default"]),
                 key="tab2_substrate_cleaning",
@@ -2053,7 +2529,7 @@ def _render_tab2_optimizer(
         with r2a:
             t_spec = EXFOLIATION_PARAM_SCHEMA["bake_temp_c"]
             bake_temp_c = st.slider(
-                f"{t_spec['label']} ({t_spec['unit']})",
+                f"{_PARAM_UI_LABELS['bake_temp_c']} ({t_spec['unit']})",
                 min_value=float(t_spec["low"]),
                 max_value=float(t_spec["high"]),
                 value=float(t_spec["default"]),
@@ -2063,7 +2539,7 @@ def _render_tab2_optimizer(
         with r2b:
             tm_spec = EXFOLIATION_PARAM_SCHEMA["bake_time_min"]
             bake_time_min = st.slider(
-                f"{tm_spec['label']} ({tm_spec['unit']})",
+                f"{_PARAM_UI_LABELS['bake_time_min']} ({tm_spec['unit']})",
                 min_value=float(tm_spec["low"]),
                 max_value=float(tm_spec["high"]),
                 value=float(tm_spec["default"]),
@@ -2075,7 +2551,7 @@ def _render_tab2_optimizer(
         with r3a:
             p_spec = EXFOLIATION_PARAM_SCHEMA["peel_speed_mm_s"]
             peel_speed_mm_s = st.slider(
-                f"{p_spec['label']} ({p_spec['unit']})",
+                f"{_PARAM_UI_LABELS['peel_speed_mm_s']} ({p_spec['unit']})",
                 min_value=float(p_spec["low"]),
                 max_value=float(p_spec["high"]),
                 value=float(p_spec["default"]),
@@ -2085,7 +2561,7 @@ def _render_tab2_optimizer(
         with r3b:
             pr_spec = EXFOLIATION_PARAM_SCHEMA["contact_pressure_n"]
             contact_pressure_n = st.slider(
-                f"{pr_spec['label']} ({pr_spec['unit']})",
+                f"{_PARAM_UI_LABELS['contact_pressure_n']} ({pr_spec['unit']})",
                 min_value=float(pr_spec["low"]),
                 max_value=float(pr_spec["high"]),
                 value=float(pr_spec["default"]),
@@ -2095,7 +2571,7 @@ def _render_tab2_optimizer(
         with r3c:
             h_spec = EXFOLIATION_PARAM_SCHEMA["humidity_pct"]
             humidity_pct = st.slider(
-                f"{h_spec['label']} ({h_spec['unit']})",
+                f"{_PARAM_UI_LABELS['humidity_pct']} ({h_spec['unit']})",
                 min_value=float(h_spec["low"]),
                 max_value=float(h_spec["high"]),
                 value=float(h_spec["default"]),
@@ -2124,14 +2600,16 @@ def _render_tab2_optimizer(
     with c_right:
         w1, w2 = st.columns(2)
         w1.metric(
-            "Predicted Yield (mean ± std)",
+            "Predicted yield",
             f"{pred_mean:.3f} ± {pred_std:.3f}",
             delta=f"{delta_mean:+.3f} ({delta_mean_pct:+.1f}%) vs mean",
         )
         w2.metric(
-            "Gap vs. Best Observed",
+            "Delta vs best observed",
             f"{delta_best:+.3f}",
-            help="Positive means the surrogate expects this recipe to outperform the best chip logged.",
+            delta=f"best {surrogate.baseline_best_yield:.3f}",
+            delta_color="off",
+            help="Positive means the surrogate expects this recipe to exceed the best chip logged",
         )
         fig_whatif = render_whatif_comparison_figure(
             pred_mean=pred_mean,
@@ -2147,30 +2625,29 @@ def _render_tab2_optimizer(
     st.divider()
 
     # Grouped SHAP Importance + On-Demand Optuna TPE Optimizer
-    shap_col, opt_col = st.columns([1.0, 1.15], gap="large")
+    shap_col, opt_col = st.columns([1.0, 1.25], gap="large")
 
     with shap_col:
-        st.markdown("### Grouped SHAP Parameter Attribution")
+        st.markdown("### Grouped SHAP parameter attribution")
         fig_shap = render_shap_importance_figure(shap_summary)
         try:
             st.pyplot(fig_shap, **_stretch_kwargs(st.pyplot))
         finally:
             plt.close(fig_shap)
         top3 = ", ".join(
-            EXFOLIATION_PARAM_SCHEMA[name]["label"]
+            _PARAM_UI_LABELS.get(name, EXFOLIATION_PARAM_SCHEMA[name]["label"])
             for name in shap_summary.ranked_features[:3]
         )
         st.caption(
-            f"Top 3 yield drivers: **{top3}**. "
-            f"Grouped TreeExplainer additivity error: `{shap_summary.max_additivity_error:.2e}`."
+            f"Top 3 drivers: {top3} · additivity error {shap_summary.max_additivity_error:.2e}"
         )
 
     with opt_col:
-        st.markdown("### Optuna TPE Bayesian Recipe Optimizer")
+        st.markdown("### Optuna TPE Bayesian recipe search")
         oc1, oc2 = st.columns(2)
         with oc1:
             n_trials = st.slider(
-                "Optuna Trial Budget",
+                "Optuna trials",
                 min_value=20,
                 max_value=100,
                 value=40,
@@ -2179,17 +2656,17 @@ def _render_tab2_optimizer(
             )
         with oc2:
             exploration_beta = st.slider(
-                "Exploration Weight (UCB β)",
+                "Exploration weight (UCB β)",
                 min_value=0.0,
                 max_value=1.0,
                 value=0.0,
                 step=0.1,
                 key="tab2_optuna_beta",
-                help="0.0 maximizes expected yield; >0 favors uncertain high-upside recipes.",
+                help="0.0 maximizes expected yield; positive values favor uncertain high-upside recipes",
             )
 
         run_opt = st.button(
-            "Run Optuna Bayesian Optimizer",
+            "Run Bayesian recipe search",
             type="primary",
             key="tab2_run_optuna",
             **_stretch_kwargs(st.button),
@@ -2215,18 +2692,21 @@ def _render_tab2_optimizer(
             opt_res: OptimizationResult = cached_opt["result"]
             o1, o2, o3 = st.columns(3)
             o1.metric(
-                "Optuna Best Yield",
+                "Optuna best yield",
                 f"{opt_res.best_predicted_yield:.3f} ± {opt_res.best_predicted_std:.3f}",
+                delta=f"{opt_res.n_trials} trials",
+                delta_color="off",
             )
             o2.metric(
-                "Lift vs. Mean",
+                "Lift vs observed mean",
                 f"{opt_res.lift_vs_baseline_mean:+.3f}",
-                delta=f"{opt_res.lift_vs_baseline_mean_pct:+.1f}%",
+                delta=f"{opt_res.lift_vs_baseline_mean_pct:+.1f}% vs mean",
             )
             o3.metric(
-                "Lift vs. Best Observed",
+                "Delta vs best observed",
                 f"{opt_res.lift_vs_baseline_best:+.3f}",
-                delta=f"{opt_res.lift_vs_baseline_best_pct:+.1f}%",
+                delta=f"{opt_res.lift_vs_baseline_best_pct:+.1f}% vs best",
+                delta_color="off",
             )
             fig_opt = render_optuna_history_figure(opt_res)
             try:
@@ -2235,15 +2715,15 @@ def _render_tab2_optimizer(
                 plt.close(fig_opt)
         else:
             st.info(
-                "Click **Run Optuna Bayesian Optimizer** to search the 7D cleanroom "
-                "parameter space for diverse high-yield exfoliation recipes."
+                "Run Bayesian recipe search to explore the 7-parameter cleanroom "
+                "space and rank diverse high-yield exfoliation recipes."
             )
 
     # Diverse Top-5 Optuna Recommendations Table (full width when available)
     cached_opt = st.session_state.get("tab2_optuna_result_bundle")
     if cached_opt is not None and cached_opt.get("csv_sha") == csv_sha:
         opt_res = cached_opt["result"]
-        st.markdown("#### Diverse Top-5 Recommended Cleanroom Recipes")
+        st.markdown("#### Diverse top-5 recommended cleanroom recipes")
         top_df = pd.DataFrame(opt_res.top_recipes)
         st.dataframe(top_df, hide_index=True, **_stretch_kwargs(st.dataframe))
         top_json = json.dumps(
@@ -2256,7 +2736,7 @@ def _render_tab2_optimizer(
             allow_nan=False,
         )
         st.download_button(
-            label="Download Top-5 Suggested Recipes (JSON)",
+            label="Export top-5 recipes (JSON)",
             data=top_json.encode("utf-8"),
             file_name="optuna_top5_cleanroom_recipes.json",
             mime="application/json",
@@ -2266,15 +2746,14 @@ def _render_tab2_optimizer(
 
 def _render_tab3_benchmark(st: Any) -> None:
     """Render Tab 3: Held-Out Benchmark & Pipeline Overview."""
-    st.subheader("Official 1,362-Frame Held-Out Test Benchmark & Pipeline Overview")
+    st.subheader("Held-out test benchmark (1,362 official frames)")
     st.markdown(
         """
-        All segmentation models are evaluated on the **zero-leakage official Zenodo 2DMatGMM
-        test split (`1,362` full `1920 × 1200` optical microscopy frames)** after training on
-        `340` frames and validating/tuning on `85` frames. Both models operate on
-        substrate-normalized relative RGB optical contrast
-        $C_c = (I_{\\mathrm{bg},c} - I_c) / I_{\\mathrm{bg},c}$ to handle bimodal
-        **Blue-Teal** vs. **Violet-Purple** $\\text{SiO}_2/\\text{Si}$ wafer batches.
+        Both segmentation models are evaluated on the zero-leakage official Zenodo 2DMatGMM
+        test split (`1,362` full `1920 × 1200` bright-field microscopy frames) after training on
+        `340` frames and validating on `85` frames. Each model operates on substrate-normalized
+        relative RGB optical contrast $C_c = (I_{\\mathrm{bg},c} - I_c) / I_{\\mathrm{bg},c}$
+        to normalize bimodal Blue-Teal and Violet-Purple $\\text{SiO}_2/\\text{Si}$ wafer batches.
         """
     )
 
@@ -2284,7 +2763,7 @@ def _render_tab3_benchmark(st: Any) -> None:
 
     comp_df = build_benchmark_comparison_df(gmm_metrics, unet_metrics)
     if not comp_df.empty:
-        st.markdown("#### Overall Held-Out Test Comparison")
+        st.markdown("#### Overall held-out comparison")
         st.dataframe(comp_df, hide_index=True, **_stretch_kwargs(st.dataframe))
     else:
         st.warning(
@@ -2294,52 +2773,58 @@ def _render_tab3_benchmark(st: Any) -> None:
 
     layer_df = build_per_layer_benchmark_df(gmm_metrics, unet_metrics)
     if not layer_df.empty:
-        st.markdown("#### Per-Layer Flake Detection Breakdown (`IoU >= 0.50`, `area >= 200 px`)")
+        st.markdown("#### Per-layer flake detection (`IoU >= 0.50`, `area >= 200 px`)")
         st.dataframe(layer_df, hide_index=True, **_stretch_kwargs(st.dataframe))
 
     if yield_report is not None:
         st.divider()
-        st.markdown("#### Step 5 Yield Optimization Report Summary")
+        st.markdown("#### Yield optimization report summary")
         prov = yield_report.get("provenance", {})
         surr = yield_report.get("surrogate_metrics") or yield_report.get("surrogate") or {}
         opt_rep = yield_report.get("optimization", {})
         y1, y2, y3, y4 = st.columns(4)
         y1.metric(
-            "Dataset Provenance",
-            "Simulated (Calibrated)" if prov.get("is_simulated", True) else "Experimental",
+            "Dataset provenance",
+            "Simulated" if prov.get("is_simulated", True) else "Experimental",
+            delta="Zenodo calibrated" if prov.get("is_simulated", True) else "cleanroom logs",
+            delta_color="off",
         )
-        y2.metric("Surrogate 5-Fold CV R²", f"{float(surr.get('cv_r2', 0.0)):.3f}")
+        y2.metric("Surrogate 5-fold CV R²", f"{float(surr.get('cv_r2', 0.0)):.3f}", delta="out-of-fold", delta_color="off")
         y3.metric(
-            "Optuna Best Predicted Yield",
+            "Optuna best yield",
             f"{float(opt_rep.get('best_predicted_yield', 0.0)):.3f}",
+            delta=f"{int(opt_rep.get('n_trials', 80))} trials",
+            delta_color="off",
         )
         y4.metric(
-            "Yield Lift vs. Mean",
+            "Lift vs observed mean",
             f"{float(opt_rep.get('lift_vs_baseline_mean_pct', 0.0)):+.1f}%",
+            delta=f"mean {float(opt_rep.get('baseline_mean_yield', 0.0)):.3f}",
+            delta_color="off",
         )
 
     st.divider()
-    st.markdown("#### Key Pipeline Figures")
+    st.markdown("#### Pipeline figures")
     figure_specs = [
         (
             "02_rgb_optical_contrast_clusters.png",
-            "Figure 02 — RGB Optical Contrast Clusters Across Bimodal SiO2/Si Substrates",
+            "Figure 02 · RGB optical contrast clusters across bimodal SiO2/Si substrates",
         ),
         (
             "06_baseline_vs_unet_comparison.png",
-            "Figure 06 — Contrast-GMM vs. PyTorch U-Net (1,362 Held-Out Test Frames)",
+            "Figure 06 · Contrast-GMM vs PyTorch U-Net across 1,362 held-out frames",
         ),
         (
             "08_top_k_raman_candidates.png",
-            "Figure 08 — Top-K Raman/AFM Verification Contact Sheet & Quality Landscape",
+            "Figure 08 · Top-K Raman/AFM verification contact sheet and quality landscape",
         ),
         (
             "09_yield_feature_importance_shap.png",
-            "Figure 09 — Grouped SHAP Feature Attribution for Cleanroom Yield",
+            "Figure 09 · Grouped SHAP feature attribution for cleanroom yield",
         ),
         (
             "10_bayesian_recipe_optimization.png",
-            "Figure 10 — Optuna TPE Bayesian Recipe Optimization & Response Surface",
+            "Figure 10 · Optuna TPE Bayesian recipe optimization and response surface",
         ),
     ]
     existing_figs = [
@@ -2348,7 +2833,7 @@ def _render_tab3_benchmark(st: Any) -> None:
         if (DEFAULT_FIGURES_DIR / fname).is_file()
     ]
     if not existing_figs:
-        st.caption("No generated figures found in `outputs/figures/`.")
+        st.caption("No generated figures found in `outputs/figures/`")
     else:
         for idx in range(0, len(existing_figs), 2):
             row_figs = existing_figs[idx : idx + 2]
@@ -2364,8 +2849,7 @@ def main() -> None:
     import streamlit as st
 
     st.set_page_config(
-        page_title="Graphene Flake Inspector & Yield Optimizer",
-        page_icon="🔬",
+        page_title="Graphene flake inspector",
         layout="wide",
         initial_sidebar_state="expanded",
     )
@@ -2379,9 +2863,9 @@ def main() -> None:
 
     tab1, tab2, tab3 = st.tabs(
         [
-            "🔬 Live Flake Inspector & Gallery",
-            "⚗️ Exfoliation Yield & Recipe Optimizer",
-            "📊 Held-Out Benchmark & Pipeline Overview",
+            "Flake inspector",
+            "Yield optimizer",
+            "Held-out benchmark",
         ]
     )
 

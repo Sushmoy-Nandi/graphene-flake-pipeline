@@ -197,6 +197,14 @@ def test_demo_has_zero_cv2_imports_and_valid_packaging() -> None:
     assert "cv2" not in imported_roots
     assert "albumentations" not in imported_roots
 
+    # Verify zero emoji UI decoration and locked Dark Graphite Streamlit theme config
+    demo_src = DEMO_PATH.read_text(encoding="utf-8")
+    for forbidden_emoji in ("🔬", "⚗️", "📊", "✨", "🚀"):
+        assert forbidden_emoji not in demo_src
+    theme_cfg = PROJECT_ROOT / ".streamlit" / "config.toml"
+    assert theme_cfg.is_file()
+    assert "#141415" in theme_cfg.read_text(encoding="utf-8")
+
     dockerfile = PROJECT_ROOT / "Dockerfile"
     dockerignore = PROJECT_ROOT / ".dockerignore"
     assert dockerfile.is_file()
@@ -497,28 +505,28 @@ def test_streamlit_apptest_smoke_all_tabs() -> None:
     metric_labels = [m.label for m in at.metric]
     local_gmm = PROJECT_ROOT / "outputs" / "checkpoints" / "contrast_gmm.joblib"
     if local_gmm.is_file():
-        assert "Substrate Regime" in metric_labels
-        assert "Total Detected Flakes" in metric_labels
-        assert "Inference Latency" in metric_labels
+        assert "Substrate" in metric_labels
+        assert "Detected flakes" in metric_labels
+        assert "Latency" in metric_labels
     else:
         assert len(at.warning) >= 1
 
     # Verify Tab 2 surrogate + SHAP metrics and simulated transparency banner rendered
     assert any("CV R²" in lbl for lbl in metric_labels)
-    assert any("Predicted Yield" in lbl for lbl in metric_labels)
+    assert any("Predicted yield" in lbl for lbl in metric_labels)
     assert len(at.info) >= 1
 
     # Verify Tab 3 yield report summary metric is populated when report JSON exists
     yield_report_path = PROJECT_ROOT / "data" / "metadata" / "yield_optimization_report.json"
     if yield_report_path.is_file():
-        tab3_r2_metrics = [m for m in at.metric if m.label == "Surrogate 5-Fold CV R²"]
+        tab3_r2_metrics = [m for m in at.metric if m.label == "Surrogate 5-fold CV R²"]
         assert len(tab3_r2_metrics) == 1
         assert float(tab3_r2_metrics[0].value) > 0.50
 
-    # Switch Tab 1 inspection view to Relative Optical Contrast Map & re-run
+    # Switch Tab 1 inspection view to Relative optical contrast & re-run
     view_radio = at.radio(key="tab1_view_mode")
     if local_gmm.is_file():
-        view_radio.set_value("Relative Optical Contrast Map (C_R, C_G, C_B)")
+        view_radio.set_value("Relative optical contrast")
         at.run()
         assert not at.exception, f"Exception switching contrast view: {at.exception}"
 
@@ -528,4 +536,4 @@ def test_streamlit_apptest_smoke_all_tabs() -> None:
     at.run()
     assert not at.exception, f"Exception running Optuna in Tab 2: {at.exception}"
     updated_metric_labels = [m.label for m in at.metric]
-    assert "Optuna Best Yield" in updated_metric_labels
+    assert "Optuna best yield" in updated_metric_labels
