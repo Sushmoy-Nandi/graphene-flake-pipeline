@@ -1,5 +1,6 @@
 # Graphene Flake Detection & Yield Analytics Pipeline
 
+[![Live Demo](https://img.shields.io/badge/Streamlit-Live%20Demo-FF4B4B?logo=streamlit&logoColor=white)](https://graphene-flake-pipeline.streamlit.app/)
 [![Kaggle GPU Notebook](https://img.shields.io/badge/Kaggle-GPU%20Training%20%26%20Eval-20BEFF?logo=kaggle&logoColor=white)](https://www.kaggle.com/code/sushmoynandi/graphene-flake-pipeline)
 [![Dataset DOI](https://img.shields.io/badge/Zenodo-10.5281%2Fzenodo.8042835-blue)](https://doi.org/10.5281/zenodo.8042835)
 [![Tests](https://img.shields.io/badge/pytest-160%20passing-brightgreen)](#quick-start)
@@ -67,6 +68,8 @@ Full analysis and reproducibility logs are in [03_yield_optimization_demo.ipynb]
 ![Bayesian Cleanroom Recipe Optimization](outputs/figures/10_bayesian_recipe_optimization.png)
 
 ## Interactive Web Demo & Deployment (`app/demo.py`)
+
+- **Live Web App:** [graphene-flake-pipeline.streamlit.app](https://graphene-flake-pipeline.streamlit.app/)
 
 [app/demo.py](app/demo.py) provides a 3-tab scientific Streamlit dashboard inspired by `flakedemo.uslu.tech`:
 
