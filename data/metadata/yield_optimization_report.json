@@ -1,0 +1,255 @@
+{
+  "provenance": {
+    "is_simulated": true,
+    "data_sources": [
+      "simulated_calibrated"
+    ],
+    "n_chips": 120,
+    "scientific_note": "Simulated cleanroom exfoliation logs calibrated to empirical Zenodo 2DMatGMM (10.5281/zenodo.8042835) monolayer distributions; schema is drop-in compatible with real cleanroom experiment logs."
+  },
+  "config": {
+    "is_simulated": true,
+    "n_simulated_chips": 120,
+    "seed": 42,
+    "usable_min_area_um2": 50.0,
+    "usable_min_cleanliness": 0.65,
+    "area_reference_um2": 2000.0,
+    "count_reference": 6,
+    "weight_usable_1l_area": 0.45,
+    "weight_monolayer_count": 0.3,
+    "weight_mean_cleanliness": 0.25,
+    "model_type": "gradient_boosting",
+    "n_estimators": 200,
+    "max_depth": 4,
+    "learning_rate": 0.05,
+    "cv_folds": 5,
+    "n_trials": 80,
+    "top_n_recipes": 5,
+    "exploration_beta": 0.0,
+    "optuna_seed": 42
+  },
+  "parameter_schema": {
+    "tape_type": {
+      "type": "categorical",
+      "choices": [
+        "scotch_magic",
+        "nitto_blue",
+        "thermal_release"
+      ],
+      "default": "nitto_blue",
+      "unit": "",
+      "label": "Exfoliation Tape Type",
+      "description": "Adhesive tape used for mechanical cleavage of HOPG/natural graphite."
+    },
+    "substrate_cleaning": {
+      "type": "categorical",
+      "choices": [
+        "solvent_only",
+        "uv_ozone",
+        "o2_plasma"
+      ],
+      "default": "o2_plasma",
+      "unit": "",
+      "label": "Substrate Surface Cleaning",
+      "description": "Pre-exfoliation SiO2/Si surface activation treatment."
+    },
+    "bake_temp_c": {
+      "type": "float",
+      "low": 25.0,
+      "high": 160.0,
+      "default": 100.0,
+      "unit": "\u00b0C",
+      "label": "Post-Contact Bake Temperature",
+      "description": "Hotplate annealing temperature while tape is in contact with SiO2/Si."
+    },
+    "bake_time_min": {
+      "type": "float",
+      "low": 0.0,
+      "high": 15.0,
+      "default": 3.0,
+      "unit": "min",
+      "label": "Bake Dwell Time",
+      "description": "Duration of post-contact hotplate annealing."
+    },
+    "peel_speed_mm_s": {
+      "type": "float",
+      "low": 0.5,
+      "high": 25.0,
+      "default": 3.0,
+      "unit": "mm/s",
+      "label": "Tape Peel Speed",
+      "description": "Controlled tape separation velocity after contact/annealing."
+    },
+    "contact_pressure_n": {
+      "type": "float",
+      "low": 2.0,
+      "high": 30.0,
+      "default": 15.0,
+      "unit": "N",
+      "label": "Contact Pressing Force",
+      "description": "Uniform normal force applied during tape-to-substrate contact."
+    },
+    "humidity_pct": {
+      "type": "float",
+      "low": 15.0,
+      "high": 65.0,
+      "default": 28.0,
+      "unit": "% RH",
+      "label": "Cleanroom Relative Humidity",
+      "description": "Ambient cleanroom relative humidity during exfoliation."
+    }
+  },
+  "surrogate_metrics": {
+    "model_type": "gradient_boosting",
+    "cv_folds": 5,
+    "cv_r2": 0.8295587469853323,
+    "cv_mae": 0.07034963865912479,
+    "cv_rmse": 0.09980700661673847,
+    "fold_r2_scores": [
+      0.8163171552280482,
+      0.8093533807967919,
+      0.8930318715721948,
+      0.8176074679710869,
+      0.6866066568857785
+    ],
+    "train_r2": 0.9980404705329181,
+    "baseline_mean_yield": 0.5664445,
+    "baseline_std_yield": 0.24276764964993713,
+    "baseline_best_yield": 0.937565,
+    "baseline_best_recipe": {
+      "tape_type": "nitto_blue",
+      "substrate_cleaning": "o2_plasma",
+      "bake_temp_c": 108.847,
+      "bake_time_min": 5.261,
+      "peel_speed_mm_s": 10.308,
+      "contact_pressure_n": 6.218,
+      "humidity_pct": 27.664
+    }
+  },
+  "shap_importance": {
+    "expected_value": 0.5648429326842649,
+    "feature_names": [
+      "tape_type",
+      "substrate_cleaning",
+      "bake_temp_c",
+      "bake_time_min",
+      "peel_speed_mm_s",
+      "contact_pressure_n",
+      "humidity_pct"
+    ],
+    "mean_abs_shap": {
+      "bake_temp_c": 0.10507186628204232,
+      "substrate_cleaning": 0.09653172803728247,
+      "peel_speed_mm_s": 0.03909730857895798,
+      "humidity_pct": 0.033425941735582325,
+      "tape_type": 0.02450896909391447,
+      "bake_time_min": 0.017517944293266127,
+      "contact_pressure_n": 0.007388359368185129
+    },
+    "ranked_features": [
+      "bake_temp_c",
+      "substrate_cleaning",
+      "peel_speed_mm_s",
+      "humidity_pct",
+      "tape_type",
+      "bake_time_min",
+      "contact_pressure_n"
+    ],
+    "max_additivity_error": 1.364793694724753e-15,
+    "n_samples": 120
+  },
+  "optimization": {
+    "n_trials": 80,
+    "exploration_beta": 0.0,
+    "seed": 42,
+    "best_recipe": {
+      "tape_type": "scotch_magic",
+      "substrate_cleaning": "o2_plasma",
+      "bake_temp_c": 123.90060262196553,
+      "bake_time_min": 5.138983676833211,
+      "peel_speed_mm_s": 3.90508280065475,
+      "contact_pressure_n": 10.176725946175289,
+      "humidity_pct": 18.903870204323574
+    },
+    "best_predicted_yield": 0.9363653129095842,
+    "best_predicted_std": 0.017046991769946427,
+    "baseline_mean_yield": 0.5664445,
+    "baseline_best_yield": 0.937565,
+    "lift_vs_baseline_mean": 0.36992081290958423,
+    "lift_vs_baseline_mean_pct": 65.30574714902947,
+    "lift_vs_baseline_best": -0.0011996870904157353,
+    "lift_vs_baseline_best_pct": -0.1279577512402591,
+    "top_recipes": [
+      {
+        "rank": 1,
+        "trial_number": 42,
+        "tape_type": "scotch_magic",
+        "substrate_cleaning": "o2_plasma",
+        "bake_temp_c": 123.90060262196553,
+        "bake_time_min": 5.138983676833211,
+        "peel_speed_mm_s": 3.90508280065475,
+        "contact_pressure_n": 10.176725946175289,
+        "humidity_pct": 18.903870204323574,
+        "predicted_yield_mean": 0.9363653129095842,
+        "predicted_yield_std": 0.017046991769946427,
+        "objective_value": 0.9363653129095842
+      },
+      {
+        "rank": 2,
+        "trial_number": 33,
+        "tape_type": "scotch_magic",
+        "substrate_cleaning": "o2_plasma",
+        "bake_temp_c": 99.80045384670228,
+        "bake_time_min": 8.496896910626578,
+        "peel_speed_mm_s": 0.6763354195315534,
+        "contact_pressure_n": 12.316449351287009,
+        "humidity_pct": 21.71419023981881,
+        "predicted_yield_mean": 0.9198558079750259,
+        "predicted_yield_std": 0.009856298479856456,
+        "objective_value": 0.9198558079750259
+      },
+      {
+        "rank": 3,
+        "trial_number": 71,
+        "tape_type": "scotch_magic",
+        "substrate_cleaning": "o2_plasma",
+        "bake_temp_c": 106.0355948564815,
+        "bake_time_min": 3.4147118270952066,
+        "peel_speed_mm_s": 1.5908800731082506,
+        "contact_pressure_n": 4.166012291473197,
+        "humidity_pct": 15.036491583670493,
+        "predicted_yield_mean": 0.9181948913027641,
+        "predicted_yield_std": 0.013488598642848425,
+        "objective_value": 0.9181948913027641
+      },
+      {
+        "rank": 4,
+        "trial_number": 25,
+        "tape_type": "scotch_magic",
+        "substrate_cleaning": "o2_plasma",
+        "bake_temp_c": 104.78752985990715,
+        "bake_time_min": 2.8277187460954636,
+        "peel_speed_mm_s": 3.059536405487051,
+        "contact_pressure_n": 17.168336443451846,
+        "humidity_pct": 35.97067242079823,
+        "predicted_yield_mean": 0.9149317619708395,
+        "predicted_yield_std": 0.012320469184685582,
+        "objective_value": 0.9149317619708395
+      },
+      {
+        "rank": 5,
+        "trial_number": 66,
+        "tape_type": "thermal_release",
+        "substrate_cleaning": "o2_plasma",
+        "bake_temp_c": 108.5628142402716,
+        "bake_time_min": 4.94189556102729,
+        "peel_speed_mm_s": 1.1987811392681016,
+        "contact_pressure_n": 9.869484095827296,
+        "humidity_pct": 23.285964734472284,
+        "predicted_yield_mean": 0.9117263799539714,
+        "predicted_yield_std": 0.008749137143795545,
+        "objective_value": 0.9117263799539714
+      }
+    ]
+  }
+}

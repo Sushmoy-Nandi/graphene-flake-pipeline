@@ -82,3 +82,27 @@ contrast_gmm:
   bg_b_min_valid: 70.0           # Reject heavily tape-contaminated frames during fitting
   fp_prob_threshold: 0.50        # Stage B classifier foreground confidence threshold
   proposal_gt_iou_match: 0.30    # Min IoU to label a Stage A training proposal as foreground
+
+optimization:
+  is_simulated: true             # Explicit provenance flag until real cleanroom logs are supplied
+  n_simulated_chips: 120         # Number of simulated chips calibrated against Zenodo flake statistics
+  seed: 42
+  usable_min_area_um2: 50.0      # Minimum monolayer area (um^2) counted as usable
+  usable_min_cleanliness: 0.65   # Minimum interior cleanliness score counted as usable
+  area_reference_um2: 2000.0     # Log-saturation reference for chip-level usable 1L area
+  count_reference: 6             # Saturation reference for chip-level usable 1L count
+  yield_weights:
+    usable_1l_area: 0.45
+    monolayer_count: 0.30
+    mean_cleanliness: 0.25
+  surrogate:
+    model_type: "gradient_boosting"  # Options: "gradient_boosting", "random_forest"
+    n_estimators: 200
+    max_depth: 4
+    learning_rate: 0.05
+    cv_folds: 5
+  optuna:
+    n_trials: 80
+    top_n_recipes: 5
+    exploration_beta: 0.0        # Non-negative UCB weight on CV-fold std (0.0 = expected yield)
+    seed: 42

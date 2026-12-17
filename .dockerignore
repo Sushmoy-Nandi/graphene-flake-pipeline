@@ -1,0 +1,35 @@
+# Version control & local IDE/OS clutter
+.git/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
+
+# Python caches, test artifacts & virtual environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+.ipynb_checkpoints/
+
+# Raw dataset, trained checkpoints & local scratch artifacts
+data/raw/
+data/processed/
+outputs/checkpoints/
+outputs/catalogs/
+notebooks/
+*.zip
+*.part
+.extract_*
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.joblib
+Project Dsscription.png
